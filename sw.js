@@ -1,6 +1,6 @@
 // Macht die App offline-fähig. Die zwei Zeilen VERSION und DATEIEN schreibt werkzeuge/fertig-machen.ps1.
-const VERSION = 'dba8fcec536b';
-const DATEIEN = ['./', 'css/app.css', 'icons/icon-180.png', 'icons/icon-192.png', 'icons/icon-32.png', 'icons/icon-512.png', 'js/db.js', 'js/einstellungen.js', 'js/frueh.js', 'js/installieren.js', 'js/main.js', 'js/seite-einkauf.js', 'js/seite-einstellungen.js', 'js/seite-hof.js', 'js/sicherung.js', 'js/tiere.js', 'js/ui.js', 'manifest.webmanifest'];
+const VERSION = 'cb2aef4a2884';
+const DATEIEN = ['./', 'css/app.css', 'icons/icon-180.png', 'icons/icon-192.png', 'icons/icon-32.png', 'icons/icon-512.png', 'js/bilder.js', 'js/db.js', 'js/einstellungen.js', 'js/eintrag.js', 'js/frueh.js', 'js/installieren.js', 'js/kategorien.js', 'js/main.js', 'js/reihenfolge.js', 'js/seite-einkauf.js', 'js/seite-einstellungen.js', 'js/seite-hof.js', 'js/sicherung.js', 'js/tiere.js', 'js/ui.js', 'manifest.webmanifest'];
 const CACHE = 'babyesel-app-' + VERSION;
 
 self.addEventListener('install', e => e.waitUntil(
