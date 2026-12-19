@@ -40,7 +40,7 @@ function maleTabs() {
 // Tastatur: sichtbare Höhe übernehmen, damit die Eingabe direkt über der Tastatur sitzt
 const sicht = window.visualViewport;
 function passeHoeheAn() {
-  const tippt = document.activeElement?.matches('input[type=text]') && window.innerHeight - sicht.height > 120;
+  const tippt = document.activeElement?.matches('input[type=text], textarea') && window.innerHeight - sicht.height > 120;
   document.documentElement.classList.toggle('tastatur', !!tippt);
   if (tippt) document.documentElement.style.setProperty('--hoehe', sicht.height + 'px');
   else document.documentElement.style.removeProperty('--hoehe');
@@ -74,3 +74,5 @@ try {
   seite.replaceChildren(el('div', { className: 'leer mitte' }, el('h2', { textContent: 'Der Speicher lässt sich nicht öffnen' }), el('p', { textContent: 'Schließ die App ganz und öffne sie neu. Im privaten Modus von Safari funktioniert sie nicht.' }), el('button', { className: 'knopf haupt', textContent: 'Neu versuchen', onclick: () => location.reload() })));
 }
 meldeOfflineAn();
+// Aufräumen hat Zeit, bis die App längst bedienbar ist
+setTimeout(() => import('./bilder.js').then(b => b.raeumeAuf()).catch(() => {}), 8000);

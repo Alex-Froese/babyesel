@@ -96,6 +96,26 @@ export async function speichere(store, daten) {
   melde(store);
   return r.satz;
 }
+// Mehrere Sätze in einem Schritt ändern: ganz oder gar nicht, und die Ansicht wird nur einmal neu gemalt.
+export async function speichereMehrere(store, liste) {
+  if (!liste.length) return;
+  const deviceId = await geraeteId();
+  await transaktion([store], 'readwrite', tx => {
+    const s = tx.objectStore(store);
+    for (const daten of liste) {
+      const lesen = s.get(daten.id);
+      lesen.onsuccess = () => {
+        const alt = lesen.result, jetzt = Math.max(Date.now(), (alt?.updatedAt ?? 0) + 1);
+        s.put({ createdAt: jetzt, deletedAt: null, ...alt, ...daten, updatedAt: jetzt, deviceId });
+      };
+    }
+  });
+  melde(store);
+}
+export async function hole(store, id) {
+  const r = await transaktion([store], 'readonly', (tx, erg) => { const a = tx.objectStore(store).get(id); a.onsuccess = () => { erg.satz = a.result; }; });
+  return r.satz && !r.satz.deletedAt ? r.satz : null;
+}
 export const loesche = (store, id) => speichere(store, { id, deletedAt: Date.now() });
 export const stelleHer = (store, id) => speichere(store, { id, deletedAt: null });
 

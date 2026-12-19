@@ -10,6 +10,12 @@ export const ICON = {
   haken: st('<path d="M5 13l4 4L19 7"/>'),
   zurueck: st('<path d="M15 5l-7 7 7 7"/>'),
   teilen: st('<path d="M12 15V3M8 6.500L12 3l4 3.500M8 10H5v11h14V10h-3"/>'),
+  mehr: st('<path d="M6 12h.01M12 12h.01M18 12h.01" stroke-width="3.500"/>'),
+  muell: st('<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5M14 11v5"/>'),
+  kamera: st('<path d="M3 8h4l2-3h6l2 3h4v12H3z"/><circle cx="12" cy="13.500" r="3.500"/>'),
+  auf: st('<path d="M6 9l6 6 6-6"/>'),
+  griff: st('<path d="M5 9h14M5 15h14"/>'),
+  minus: st('<path d="M5 12h14"/>'),
   home: st('<rect x="4" y="4" width="16" height="16" rx="4"/><path d="M12 8v8M8 12h8"/>'),
 };
 
@@ -22,7 +28,7 @@ export function el(tag, eigenschaften = {}, ...kinder) {
     else if (k in e && k !== 'list') e[k] = v;
     else e.setAttribute(k, v);
   }
-  e.append(...kinder.flat().filter(x => x != null));
+  e.append(...kinder.flat().filter(x => x != null && x !== false));
   return e;
 }
 
@@ -31,6 +37,15 @@ export function hinweis(text, knopf, dauer = 3000) {
   if (knopf) kasten.append(el('button', { textContent: knopf.text, onclick: () => { kasten.remove(); knopf.tu(); } }));
   document.querySelector('#hinweis').replaceChildren(kasten);
   if (dauer) setTimeout(() => kasten.remove(), dauer);
+}
+
+// Blatt, das von unten hereinkommt. Es schließt über „Fertig“ oder einen Tipp daneben.
+export function blatt(titel, inhalt, danach) {
+  const d = el('dialog', { className: 'blatt', ariaLabel: titel, onclose: () => { d.remove(); danach?.(); }, onclick: e => { if (e.target === d) d.close(); } },
+    el('div', {}, el('header', {}, el('h2', { textContent: titel }), el('button', { textContent: 'Fertig', autofocus: true, onclick: () => d.close() })), inhalt));
+  document.body.append(d);
+  d.showModal();
+  return d;
 }
 
 // Fragt nach und liefert den Wert des gedrückten Knopfs, bei Abbruch null.

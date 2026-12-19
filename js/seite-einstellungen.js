@@ -73,9 +73,14 @@ export function zeigeEinstellungen(seite, fuss, zurueck, tabsNeu) {
   seite.replaceChildren(
     el('header', { className: 'kopf' }, el('button', { className: 'rund', ariaLabel: 'Zurück', html: ICON.zurueck, onclick: zurueck }), el('h1', { textContent: 'Einstellungen' })),
     gruppe('Aussehen', [farben, schalter('Dunkel wie das iPhone', 'Wechselt zu Mitternacht, wenn dein iPhone dunkel ist', 'dunkelWieIphone')]),
+    gruppe('Einkauf', [
+      schalter('Vorschläge beim Tippen', null, 'vorschlaege'), schalter('Nach Kategorien sortieren', null, 'kategorien'),
+      taste('Reihenfolge im Laden', 'So, wie du durch deinen Laden gehst', () => import('./reihenfolge.js').then(r => r.zeigeReihenfolge()).catch(() => hinweis('Das ließ sich gerade nicht öffnen.'))),
+      schalter('Mengen', 'Zum Beispiel „2×“ oder „500 g“', 'mengen'), schalter('Notizen', null, 'notizen'), schalter('Fotos an Einträgen', null, 'fotos'), schalter('Leichtes Tippgefühl', 'Beim Abhaken, wenn dein iPhone das kann', 'haptik'),
+    ]),
     gruppe('Tierfreunde', [schalter('Hof anzeigen', 'Aus bedeutet: nur die schlichte App', 'tierfreunde', tabsNeu), schalter('Bewegte Tiere', null, 'bewegung')]),
     gruppe('App', [el('label', { className: 'zeile' }, el('span', { textContent: 'Name' }), name), istInstalliert() ? null : taste('Auf den Home-Bildschirm holen', 'Anleitung in drei Schritten', zeigeAnleitung)].filter(Boolean), 'Der Name unter dem Icon bleibt so, wie er beim Installieren war.'),
     gruppe('Daten', [taste('Sicherung speichern', letzte ? 'Zuletzt am ' + datum(letzte) : 'Noch keine Sicherung', sichern), taste('Sicherung einspielen', null, () => datei.click()), taste('Alles löschen', null, allesLoeschen, 'gefahr')], 'Alles bleibt auf deinem iPhone. Nichts wird ins Internet geschickt.'),
-    gruppe('Gemeinsame Liste', [el('div', { className: 'zeile', 'aria-disabled': 'true' }, beschriftet('Zusammen einkaufen', 'Kommt bald'), el('input', { type: 'checkbox', className: 'schalter', disabled: true, ariaLabel: 'Gemeinsame Liste, kommt bald' }))]), datei);
+    gruppe('Gemeinsame Liste', [el('div', { className: 'zeile', 'aria-disabled': 'true' }, beschriftet('Zusammen einkaufen', 'Kommt bald'), el('input', { type: 'checkbox', className: 'schalter', disabled: true, ariaLabel: 'Gemeinsame Liste, kommt bald' }))], 'Dann seht ihr beide Einkauf und Wünsche und tragt gemeinsam ein. Der Tresor bleibt nur bei dir.'), datei);
   seite.scrollTop = 0;
 }

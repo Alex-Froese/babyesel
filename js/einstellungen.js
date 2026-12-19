@@ -9,6 +9,13 @@ const STANDARD = {
   tierfreunde: [true, 'geraet'],
   bewegung: [true, 'geraet'],
   letzteSicherung: [null, 'geraet'],
+  vorschlaege: [true, 'geraet'],
+  kategorien: [true, 'geraet'],
+  mengen: [true, 'geraet'],
+  notizen: [true, 'geraet'],
+  fotos: [true, 'geraet'],
+  haptik: [true, 'geraet'],
+  korbOffen: [true, 'geraet'],
 };
 export const FARBEN = {
   rose: { name: 'Rosé', punkt: '#E8879B', grund: '#FFF6F7' },
