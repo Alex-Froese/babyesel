@@ -1,25 +1,29 @@
 // Start der App: Einstellungen laden, Tabs aufbauen, Offline-Betrieb anmelden
 import { ladeEinstellungen, wert } from './einstellungen.js';
 import { el, ICON, hinweis } from './ui.js';
-import { tier } from './tiere.js';
 import { zeigeEinkauf } from './seite-einkauf.js';
-import { zeigeHof } from './seite-hof.js';
-import { zeigeEinstellungen } from './seite-einstellungen.js';
 import { pruefeInstallation } from './installieren.js';
 
 const seite = document.querySelector('#seite'), fuss = document.querySelector('#fuss'), tabs = document.querySelector('#tabs');
 const kopf = titel => el('header', { className: 'kopf' }, el('h1', {}, el('small', { textContent: wert('appName') }), titel), el('button', { className: 'rund', ariaLabel: 'Einstellungen', html: ICON.rad, onclick: () => gehe('einstellungen') }));
-const bald = (titel, figur, ueber, text) => () => {
-  fuss.replaceChildren();
-  seite.replaceChildren(kopf(titel), el('div', { className: 'leer mitte', html: figur }, el('h2', { textContent: ueber }), el('p', { textContent: text })));
+
+// Alles außer dem Einkauf lädt erst beim Öffnen, damit der Start schnell bleibt
+const spaet = (lade, zeige) => () => {
+  let weg = false, raeume = null;
+  lade().then(m => { if (!weg) raeume = zeige(m) ?? null; }).catch(f => {
+    console.error(f);
+    if (!weg) { fuss.replaceChildren(); seite.replaceChildren(kopf('Moment'), el('div', { className: 'leer mitte' }, el('h2', { textContent: 'Das ließ sich gerade nicht öffnen' }), el('p', { textContent: 'Schließ die App ganz und öffne sie neu.' }))); }
+  });
+  return () => { weg = true; raeume?.(); };
 };
+const MODULE = { wuensche: () => import('./seite-wuensche.js'), hof: () => import('./seite-hof.js'), einstellungen: () => import('./seite-einstellungen.js'), tresor: () => import('./seite-tresor.js') };
 
 const BEREICHE = {
   einkauf: { name: 'Einkauf', zeige: () => zeigeEinkauf(seite, fuss, kopf) },
-  wuensche: { name: 'Wünsche', zeige: bald('Wünsche', tier('ziege', 'weiss'), 'Hier wohnen bald deine Wünsche', 'Mit Foto, Preis und Sparziel. Hufi hält schon mal den Platz frei.') },
-  hof: { name: 'Hof', zeige: () => zeigeHof(seite, fuss) },
-  tresor: { name: 'Tresor', zeige: bald('Tresor', tier('katze', 'nebel'), 'Der Tresor wird noch eingerichtet', 'Wölkchen passt auf, bis du deine PIN wählen kannst.') },
-  einstellungen: { zeige: () => zeigeEinstellungen(seite, fuss, () => gehe(vorher), maleTabs) },
+  wuensche: { name: 'Wünsche', zeige: spaet(MODULE.wuensche, m => m.zeigeWuensche(seite, fuss, kopf)) },
+  hof: { name: 'Hof', zeige: spaet(MODULE.hof, m => m.zeigeHof(seite, fuss)) },
+  tresor: { name: 'Tresor', zeige: spaet(MODULE.tresor, m => m.zeigeTresor(seite, fuss, kopf)) },
+  einstellungen: { zeige: spaet(MODULE.einstellungen, m => m.zeigeEinstellungen(seite, fuss, () => gehe(vorher), maleTabs)) },
 };
 
 let offen = null, vorher = 'einkauf', aufraeumen = null;
@@ -34,7 +38,9 @@ function gehe(ziel) {
 function maleTabs() {
   const sichtbar = ['einkauf', 'wuensche', 'hof', 'tresor'].filter(t => t !== 'hof' || wert('tierfreunde'));
   if (!sichtbar.includes(vorher)) vorher = 'einkauf';
-  tabs.replaceChildren(...sichtbar.map(t => el('button', { html: ICON[t], onclick: () => gehe(t), ...(t === offen ? { 'aria-current': 'page' } : {}) }, BEREICHE[t].name)));
+  // Ein langer Tresor-Name passt nicht unter das Symbol, dann steht dort einfach Tresor
+  const name = t => t === 'tresor' && wert('tresorName').length <= 10 ? wert('tresorName') : BEREICHE[t].name;
+  tabs.replaceChildren(...sichtbar.map(t => el('button', { html: ICON[t === 'tresor' ? wert('tresorSymbol') : t], onclick: () => gehe(t), ...(t === offen ? { 'aria-current': 'page' } : {}) }, name(t))));
 }
 
 // Tastatur: sichtbare Höhe übernehmen, damit die Eingabe direkt über der Tastatur sitzt
@@ -74,5 +80,8 @@ try {
   seite.replaceChildren(el('div', { className: 'leer mitte' }, el('h2', { textContent: 'Der Speicher lässt sich nicht öffnen' }), el('p', { textContent: 'Schließ die App ganz und öffne sie neu. Im privaten Modus von Safari funktioniert sie nicht.' }), el('button', { className: 'knopf haupt', textContent: 'Neu versuchen', onclick: () => location.reload() })));
 }
 meldeOfflineAn();
+// Die übrigen Bereiche vorwärmen, damit auch der erste Tipp sofort reagiert
+setTimeout(() => Object.values(MODULE).forEach(lade => lade().catch(() => {})), 1500);
 // Aufräumen hat Zeit, bis die App längst bedienbar ist
 setTimeout(() => import('./bilder.js').then(b => b.raeumeAuf()).catch(() => {}), 8000);
+setTimeout(() => import('./fotos.js').then(f => f.ladeFotosNach()).catch(() => {}), 12000);

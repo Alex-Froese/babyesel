@@ -1,12 +1,12 @@
 // Einkauf: hinzufügen mit Vorschlägen, nach Kategorien sortiert, abhaken, wischen, rückgängig
 import { alle, speichere, speichereMehrere, beiAenderung, neueId } from './db.js';
 import { el, ICON, hinweis } from './ui.js';
-import { wert, setze } from './einstellungen.js';
-import { foto, portrait } from './tiere.js';
+import { ruhig, wert, setze } from './einstellungen.js';
+import { portrait } from './tiere.js';
+import { baueKopfbild } from './kopfbild.js';
 import { istKategorie, normal, ordneZu, schlageVor, sortiert, zerlege } from './kategorien.js';
 
 const NICHT_GESPEICHERT = 'Das konnte ich nicht speichern. Bitte noch einmal versuchen.';
-const ruhig = () => !wert('bewegung') || matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 // Leichtes Tippgefühl. Auf dem iPhone geht das nur über den Umweg eines unsichtbaren Schalters, sonst passiert einfach nichts.
 function haptik() {
@@ -37,13 +37,13 @@ async function loesche(ids) {
 
 export function zeigeEinkauf(seite, fuss, kopf) {
   let eintraege = [], ordnung = sortiert([]), woerter = [], gelernt = new Map();
-  let lauf = 0, uhr = 0, ruheBis = 0, wischt = false, springeZu = null, letzter = null, ersterLauf = true;
+  let lauf = 0, uhr = 0, lohnUhr = 0, ruheBis = 0, wischt = false, springeZu = null, letzter = null, ersterLauf = true;
   const zeilen = new Map(), gruppen = new Map();
 
   const balken = el('i'), zahl = el('span'), liste = el('div');
   const stand = el('div', { className: 'stand' }, el('div', { className: 'balken' }, balken), zahl);
-  seite.replaceChildren(kopf('Einkauf'),
-    el('div', { className: 'bild', html: foto('esel', 'grau') }, el('span', { textContent: 'Tier des Tages: Rosi' })), stand, liste);
+  const kopfbild = baueKopfbild(seite);
+  seite.replaceChildren(kopf('Einkauf'), kopfbild.halter, stand, liste);
 
   // ---------- Eingabe und Vorschläge ----------
   const feld = el('input', { type: 'text', id: 'neuer-eintrag', placeholder: 'Was brauchst du?', ariaLabel: 'Neuer Eintrag', autocomplete: 'off', enterKeyHint: 'done', maxLength: 120, oninput: maleVorschlaege, onfocus: maleVorschlaege, onblur: () => setTimeout(maleVorschlaege, 150) });
@@ -96,6 +96,7 @@ export function zeigeEinkauf(seite, fuss, kopf) {
     ruheBis = Date.now() + 450;
     lauf++;
     planeLaden();
+    pruefeFertig();
     const zaehlen = e.erledigt && !e.gezaehlt, n = normal(e.text);
     e.gezaehlt ||= zaehlen;
     try {
@@ -107,6 +108,22 @@ export function zeigeEinkauf(seite, fuss, kopf) {
         await speichere('categories', { id: 'wort:' + n, art: 'wort', text: e.text, anzahl: w?.anzahl ?? 1 });
       }
     } catch { hinweis(NICHT_GESPEICHERT); planeLaden(); }
+  }
+
+  // Belohnung, wenn alles im Korb liegt. Mindestens 3 Einträge müssen seit der letzten dazugekommen sein.
+  function pruefeFertig() {
+    clearTimeout(lohnUhr);
+    const alleDa = () => eintraege.length && eintraege.every(e => e.erledigt), schon = new Set(wert('belohnt'));
+    if (!wert('belohnung') || !alleDa() || eintraege.filter(e => !schon.has(e.id)).length < 3) return;
+    const modul = import('./belohnung.js');
+    modul.catch(() => {});
+    lohnUhr = setTimeout(async () => {
+      if (!alleDa()) return;
+      const ids = eintraege.map(e => e.id);
+      setze('belohnt', ids).catch(() => {});
+      document.activeElement?.blur();
+      try { if (await (await modul).belohne(ids.length)) loesche(eintraege.filter(e => e.erledigt).map(e => e.id)); } catch (f) { console.warn('Belohnung ausgefallen', f); }
+    }, 800);
   }
 
   // ---------- Wischen: nach rechts abhaken, nach links löschen ----------
@@ -268,5 +285,5 @@ export function zeigeEinkauf(seite, fuss, kopf) {
   }
   lade();
   const abmelden = beiAenderung(store => { if (store === 'items' || store === 'categories') planeLaden(); });
-  return () => { abmelden(); clearTimeout(uhr); lauf++; };
+  return () => { abmelden(); kopfbild.raeumeAuf(); clearTimeout(uhr); clearTimeout(lohnUhr); lauf++; };
 }

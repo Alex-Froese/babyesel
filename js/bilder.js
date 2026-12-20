@@ -4,9 +4,10 @@ import { el } from './ui.js';
 
 const alsBlob = (leinwand, guete) => new Promise((ok, nein) => leinwand.toBlob(b => b ? ok(b) : nein(new Error('Bild lässt sich nicht umwandeln')), 'image/jpeg', guete));
 
-// Speichert das Foto groß (längste Seite 1600 px) und als kleine Vorschau.
+// Verkleinert auf 1600 px an der längsten Seite, dazu eine quadratische Vorschau.
 // Durch das Neuzeichnen fallen auch Ort und Aufnahmedaten aus der Fotodatei weg.
-export async function speichereFoto(datei, zweck) {
+export const speichereFoto = async (datei, zweck, kante) => speichere('images', { zweck, ...await verkleinere(datei, kante) });
+export async function verkleinere(datei, kante = 132) {
   const url = URL.createObjectURL(datei), bild = new Image();
   try {
     bild.src = url;
@@ -15,11 +16,9 @@ export async function speichereFoto(datei, zweck) {
     const gross = el('canvas', { width: Math.max(1, Math.round(b * f)), height: Math.max(1, Math.round(h * f)) });
     const male = (c, ...masse) => { const x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height); x.imageSmoothingQuality = 'high'; x.drawImage(...masse); };
     male(gross, bild, 0, 0, gross.width, gross.height);
-    const klein = el('canvas', { width: 132, height: 132 }), k = Math.min(gross.width, gross.height);
-    male(klein, gross, (gross.width - k) / 2, (gross.height - k) / 2, k, k, 0, 0, 132, 132);
-    const satz = await speichere('images', { zweck, blob: await alsBlob(gross, .82), klein: await alsBlob(klein, .8), breite: gross.width, hoehe: gross.height });
-    gross.width = klein.width = 0; // gibt auf dem iPhone sofort Speicher frei
-    return satz.id;
+    const klein = el('canvas', { width: kante, height: kante }), k = Math.min(gross.width, gross.height);
+    male(klein, gross, (gross.width - k) / 2, (gross.height - k) / 2, k, k, 0, 0, kante, kante);
+    return { blob: await alsBlob(gross, .82), klein: await alsBlob(klein, .8), breite: gross.width, hoehe: gross.height };
   } finally { URL.revokeObjectURL(url); }
 }
 
@@ -27,7 +26,7 @@ export async function speichereFoto(datei, zweck) {
 export function fotoBild(id, art, alt = '') {
   const img = el('img', { alt, decoding: 'async' });
   hole('images', id).then(s => {
-    if (!s?.[art]) return;
+    if (!s?.[art]) { img.dispatchEvent(new Event('error')); return; }
     const url = URL.createObjectURL(s[art]);
     img.onload = img.onerror = () => URL.revokeObjectURL(url);
     img.src = url;
@@ -35,26 +34,33 @@ export function fotoBild(id, art, alt = '') {
   return img;
 }
 
-export function zeigeFotoGross(id, titel) {
-  const d = el('dialog', { className: 'grossbild', ariaLabel: 'Foto: ' + titel, onclose: () => d.remove(), onclick: () => d.close() }, fotoBild(id, 'blob', titel), el('button', { textContent: 'Schließen' }));
+export const zeigeFotoGross = (id, titel) => zeigeGross(fotoBild(id, 'blob', titel), titel);
+export function zeigeGross(bild, titel, quelle, knopf) {
+  const d = el('dialog', { className: 'grossbild', ariaLabel: 'Foto: ' + titel, onclose: () => d.remove(), onclick: () => d.close() }, bild,
+    quelle && el('p', {}, el('b', { textContent: titel }), quelle),
+    el('div', {}, knopf && el('button', { textContent: knopf.text, onclick: knopf.tu }), el('button', { textContent: 'Schließen', autofocus: true })));
   document.body.append(d);
   d.showModal();
 }
 
-// Entfernt Fotos, die seit einem Tag zu keinem Eintrag mehr gehören, und Einträge, die vor über 60 Tagen gelöscht wurden.
+// Entfernt Fotos, die seit einem Tag zu keinem Eintrag, keinem Wunsch und nicht mehr zu den eigenen Bildern gehören, dazu Einträge und Wünsche, die vor über 60 Tagen gelöscht wurden.
 // So bleibt der Start auch nach Jahren schnell. Für den Sync (P9) prüfen, ob 60 Tage reichen.
 export async function raeumeAuf(jetzt = Date.now()) {
-  const TAG = 864e5;
-  await transaktion(['items', 'wishes', 'images'], 'readwrite', tx => {
-    const gebraucht = new Set(), items = tx.objectStore('items').getAll(), wuensche = tx.objectStore('wishes').getAll();
-    items.onsuccess = () => { for (const e of items.result) { if (!e.deletedAt) gebraucht.add(e.bildId); else if (e.deletedAt < jetzt - 60 * TAG) tx.objectStore('items').delete(e.id); } };
+  const TAG = 864e5, weg = e => e.deletedAt && e.deletedAt < jetzt - 6e4; // ganz frisch Gelöschtes lässt sich noch zurückholen
+  await transaktion(['items', 'wishes', 'images', 'settings'], 'readwrite', tx => {
+    const gebraucht = new Set(), items = tx.objectStore('items').getAll(), wuensche = tx.objectStore('wishes').getAll(), eigene = tx.objectStore('settings').get('eigene');
+    items.onsuccess = () => { for (const e of items.result) { if (!weg(e)) gebraucht.add(e.bildId); else if (e.deletedAt < jetzt - 60 * TAG) tx.objectStore('items').delete(e.id); } };
     wuensche.onsuccess = () => {
-      for (const w of wuensche.result) if (!w.deletedAt) gebraucht.add(w.bildId);
+      for (const w of wuensche.result) { if (!weg(w)) gebraucht.add(w.bildId); else if (w.deletedAt < jetzt - 60 * TAG) tx.objectStore('wishes').delete(w.id); }
+    };
+    eigene.onsuccess = () => {
+      for (const e of eigene.result?.value ?? []) gebraucht.add(e.id);
+      const frisch = eigene.result?.updatedAt > jetzt - 6e4; // ein gerade entferntes Bild lässt sich noch zurückholen
       tx.objectStore('images').openCursor().onsuccess = ev => {
         const c = ev.target.result;
         if (!c) return;
         const b = c.value;
-        if (b.zweck === 'eintrag' && !b.deletedAt && !gebraucht.has(b.id) && b.updatedAt < jetzt - TAG) c.update({ ...b, blob: null, klein: null, deletedAt: jetzt, updatedAt: jetzt });
+        if ((b.zweck !== 'eigen' || !frisch) && !b.deletedAt && !gebraucht.has(b.id) && b.updatedAt < jetzt - TAG) c.update({ ...b, blob: null, klein: null, deletedAt: jetzt, updatedAt: jetzt });
         c.continue();
       };
     };

@@ -16,8 +16,12 @@ export const ICON = {
   auf: st('<path d="M6 9l6 6 6-6"/>'),
   griff: st('<path d="M5 9h14M5 15h14"/>'),
   minus: st('<path d="M5 12h14"/>'),
+  raus: st('<path d="M9 5H5v14h14v-4M13 4h7v7M20 4l-9 9"/>'),
+  geschenk: st('<path d="M4 12h16v8H4zM3 8h18v4H3zM12 8v12M12 8C8 8 7 3 9.500 3 11.500 3 12 6 12 8c0-2 .5-5 2.500-5C17 3 16 8 12 8z"/>'),
   home: st('<rect x="4" y="4" width="16" height="16" rx="4"/><path d="M12 8v8M8 12h8"/>'),
 };
+
+export const herzchen = voll => `<svg class="herzchen${voll ? ' voll' : ''}" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20C2 13 4 5 8.500 5 10.500 5 12 7 12 8c0-1 1.500-3 3.500-3C20 5 22 13 12 20z"/></svg>`;
 
 // Baut Elemente sicher: Texte landen immer als Text, nie als HTML.
 export function el(tag, eigenschaften = {}, ...kinder) {
@@ -41,7 +45,8 @@ export function hinweis(text, knopf, dauer = 3000) {
 
 // Blatt, das von unten hereinkommt. Es schließt über „Fertig“ oder einen Tipp daneben.
 export function blatt(titel, inhalt, danach) {
-  const d = el('dialog', { className: 'blatt', ariaLabel: titel, onclose: () => { d.remove(); danach?.(); }, onclick: e => { if (e.target === d) d.close(); } },
+  let zu = false; // danach läuft genau einmal, auch wenn der Tresor das Schließen selbst meldet
+  const d = el('dialog', { className: 'blatt', ariaLabel: titel, onclose: () => { if (zu) return; zu = true; d.remove(); danach?.(); }, onclick: e => { if (e.target === d) d.close(); } },
     el('div', {}, el('header', {}, el('h2', { textContent: titel }), el('button', { textContent: 'Fertig', autofocus: true, onclick: () => d.close() })), inhalt));
   document.body.append(d);
   d.showModal();

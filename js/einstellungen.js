@@ -16,6 +16,28 @@ const STANDARD = {
   fotos: [true, 'geraet'],
   haptik: [true, 'geraet'],
   korbOffen: [true, 'geraet'],
+  kopfbild: ['taeglich', 'geraet'], // taeglich, oeffnen, fest, aus
+  kopfbildFest: [null, 'geraet'],
+  zeigBabyesel: [true, 'geraet'],
+  zeigEsel: [true, 'geraet'],
+  zeigKatzen: [true, 'geraet'],
+  zeigZiegen: [true, 'geraet'],
+  eigene: [[], 'geraet'], // Liste aus { id, name, kopf, lohn, x, y, r }
+  nurEigene: [false, 'geraet'],
+  roseFilter: [true, 'geraet'],
+  tresorName: ['Geschenkideen für meinen Schatz', 'geraet'],
+  tresorSymbol: ['tresor', 'geraet'], // tresor, geschenk, wuensche (Namen aus ICON)
+  tresorSperre: [1, 'geraet'], // Minuten ohne Berührung
+  wunschFotos: [true, 'geraet'],
+  wunschPreise: [true, 'geraet'],
+  wunschLinks: [true, 'geraet'],
+  wunschInListe: [true, 'geraet'],
+  wunschSumme: [true, 'geraet'],
+  sparziele: [true, 'geraet'],
+  wunschSortierung: ['herz', 'geraet'], // herz, preis, datum
+  erfuellteOffen: [true, 'geraet'],
+  belohnung: [true, 'geraet'],
+  belohnt: [[], 'geraet'], // Einträge, für die es schon eine Belohnung gab
 };
 export const FARBEN = {
   rose: { name: 'Rosé', punkt: '#E8879B', grund: '#FFF6F7' },
@@ -37,6 +59,8 @@ export async function setze(k, value) {
   await speichere('settings', { id: k, value, scope: STANDARD[k][1] });
 }
 
+export const ruhig = () => !werte.bewegung || matchMedia('(prefers-reduced-motion: reduce)').matches;
+
 const dunkel = matchMedia('(prefers-color-scheme: dark)');
 dunkel.addEventListener('change', () => wendeAn());
 export function wendeAn() {
@@ -44,6 +68,7 @@ export function wendeAn() {
   const wurzel = document.documentElement;
   wurzel.dataset.farbe = farbe;
   wurzel.classList.toggle('ruhig', !werte.bewegung);
+  wurzel.classList.toggle('rosefilter', werte.roseFilter);
   document.querySelector('meta[name=theme-color]').content = FARBEN[farbe].grund;
   document.title = werte.appName;
   // Kleiner Merkzettel, damit beim nächsten Start sofort die richtige Farbe da ist (siehe frueh.js)

@@ -145,14 +145,6 @@ function tier(art, fell, o = {}) {
 }
 const portrait = (art, fell, o) => art === 'katze' ? `<svg viewBox="-10 -34 222 222" aria-hidden="true">${kopf(art, fell, o)}</svg>` : `<svg viewBox="18 -34 168 168" aria-hidden="true">${figur(art, fell, o)}</svg>`;
 
-function wiese(w, h, rosa) {
-  const n = 'm' + ++lfd, y = h * .6;
-  return `<defs>${linear('h' + n, ...(rosa ? ['#F58FA6', '#FFC9C6', '#FFF0DC'] : ['#4FB4E8', '#A9DDF2', '#FFF3D6']))}${linear('v' + n, '#B9D65A', '#7FB23A', '#5C9430')}${linear('u' + n, '#D3E28A', '#9CC55A')}</defs><path d="M0 0h${w}v${h}H0z" fill="url(#h${n})"/>
-    <g fill="#fff" opacity=".9"><ellipse cx="${w * .16}" cy="${h * .28}" rx="${w * .12}" ry="${h * .07}"/><ellipse cx="${w * .24}" cy="${h * .22}" rx="${w * .08}" ry="${h * .08}"/><ellipse cx="${w * .86}" cy="${h * .2}" rx="${w * .12}" ry="${h * .06}"/><ellipse cx="${w * .8}" cy="${h * .15}" rx="${w * .07}" ry="${h * .07}"/></g>
-    <path d="M0 ${y}Q${w * .25} ${y - h * .16} ${w * .55} ${y - h * .03}T${w} ${y - h * .08}V${h}H0z" fill="url(#u${n})"/><path d="M0 ${y + h * .12}Q${w * .4} ${y - h * .04} ${w} ${y + h * .1}V${h}H0z" fill="url(#v${n})"/>${strich(striche(21, 110, w / 2, h * .9, w * .54, h * .19, h * .04, () => -1.500), '#D9EC86', h * .008, .7)}${strich(striche(22, 80, w / 2, h * .92, w * .54, h * .17, h * .04, () => -1.600), '#3F7423', h * .008, .5)}`;
-}
-// Platzhalter für das spätere echte Foto
-const foto = (art = 'esel', fell = 'grau') => `<svg viewBox="0 0 390 220" preserveAspectRatio="xMidYMid slice" role="img" aria-label="Platzhalter für das Tierfoto">${wiese(390, 220)}<g fill="#fff"><circle cx="30" cy="184" r="4"/><circle cx="52" cy="200" r="5"/><circle cx="350" cy="190" r="5"/></g><g transform="translate(92 46) scale(1.180)">${figur(art, fell)}</g></svg>`;
 
 const poly = (pts, farbe, rest = '') => `<path d="M${pts.map(p => p.map(r1).join(' ')).join('L')}Z" fill="${farbe}" ${rest}/>`;
 function szene(deko, nacht, winter) {
@@ -204,4 +196,4 @@ function szene(deko, nacht, winter) {
   ${winter ? `<path class="schnee" d="${tupfen(81, 60, 195, 340, 260, 420, 2.600)}" fill="#fff"/>` : ''}</svg>`;
 }
 
-export { tier, portrait, foto, szene, herz };
+export { tier, portrait, szene, herz };
