@@ -23,6 +23,7 @@ const STANDARD = {
   gemeldet: [null, 'geraet'], // Briefchen, für das es den Punkt schon gab
   namen: [{}, 'geraet'], // eigene Tiernamen, Kennung zu Name
   bewegung: [true, 'geraet'],
+  trotzdem: [null, 'geraet'], // Bewegungen auch dann, wenn das Handy sie abgeschaltet hat. null heißt: noch nicht gefragt
   letzteSicherung: [null, 'geraet'],
   vorschlaege: [true, 'geraet'],
   kategorien: [true, 'geraet'],
@@ -76,7 +77,9 @@ export async function setze(k, value) {
   await speichere('settings', { id: k, value, scope: STANDARD[k][1] });
 }
 
-export const ruhig = () => !werte.bewegung || matchMedia('(prefers-reduced-motion: reduce)').matches;
+const sparsam = matchMedia('(prefers-reduced-motion: reduce)');
+export const handyRuhig = () => sparsam.matches;
+export const ruhig = () => !werte.bewegung || sparsam.matches && !werte.trotzdem;
 
 const TOENE = ['--akzent', '--kraeftig', '--linie', '--zart'];
 let gedreht = null, tonWaerme = 0, ton = {};
@@ -102,6 +105,7 @@ export function wendeAn() {
   wurzel.style.setProperty('--schrift', werte.schrift);
   faerbe(wurzel, farbe);
   wurzel.classList.toggle('ruhig', !werte.bewegung);
+  wurzel.classList.toggle('bewegt', werte.bewegung && !!werte.trotzdem);
   wurzel.classList.toggle('grossschrift', werte.schrift > 1.2);
   wurzel.classList.toggle('rosefilter', werte.roseFilter);
   document.querySelector('meta[name=theme-color]').content = FARBEN[farbe].grund;

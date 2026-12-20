@@ -42,7 +42,8 @@ function maler(jahr, nacht) {
       <g stroke="#7C4E2A" stroke-width="7" fill="none"><path d="M4 0v-60M108 0v-60M2-60h108M${w2 / 2}-60v-58M16-62L${w2 / 2}-98M96-62L${w2 / 2}-98"/></g><path d="M26 0v-38Q56-66 86-38V0z" fill="#5A341C"/><path d="M30 0v-36Q56-60 82-36V0z" fill="#A66B3A"/><path d="M43 0v-45M56 0v-50M69 0v-45" stroke="#7C4A25" stroke-width="2.500"/><path d="M32-12h48M32-34h48" stroke="#5A341C" stroke-width="4"/>${herz(56, -22, 2.200, '#F08CA0')}<circle cx="56" cy="-78" r="12" fill="#7C4E2A"/><circle cx="56" cy="-78" r="8.500" fill="${nacht ? '#FFD770' : '#5B3A2A'}"/><path d="M56-87v18M47-78h18" stroke="#7C4E2A" stroke-width="2.500"/></g>
     ${poly([[A[0] + 7, A[1] - 9], [X + w2 + 14, Y - w2 / 2 - h + 13], [X + w2 + 2, Y - w2 / 2 - h + 22], [A[0] - 2, A[1] + 12]], winter ? '#E3EBF2' : '#9C6C26')}
     <path d="M${A[0] + 6} ${A[1] - 10}Q${(A[0] + B[0]) / 2} ${(A[1] + B[1]) / 2 - 12} ${B[0] - 4} ${B[1] - 8}L${U[0]} ${U[1]}Q${(T[0] + U[0]) / 2} ${(T[1] + U[1]) / 2 + 9} ${T[0]} ${T[1]}Z" fill="url(#d${n})"/>${strich(halm2, winter ? '#C3D2DF' : '#8E6020', 1.800, .6)}${strich(halm1, winter ? '#fff' : '#FFE79E', 1.800, .75)}
-    <path d="M${A[0] + 6} ${A[1] - 8}Q${(A[0] + B[0]) / 2} ${(A[1] + B[1]) / 2 - 10} ${B[0] - 2} ${B[1] - 6}" stroke="${winter ? '#fff' : '#D8A545'}" stroke-width="11" fill="none" stroke-linecap="round"/><path d="M${T[0]} ${T[1]}Q${(T[0] + U[0]) / 2} ${(T[1] + U[1]) / 2 + 9} ${U[0]} ${U[1]}" stroke="${winter ? '#B9CBDA' : '#7F5319'}" stroke-width="5" fill="none" stroke-linecap="round"/>`;
+    <path d="M${A[0] + 6} ${A[1] - 8}Q${(A[0] + B[0]) / 2} ${(A[1] + B[1]) / 2 - 10} ${B[0] - 2} ${B[1] - 6}" stroke="${winter ? '#fff' : '#D8A545'}" stroke-width="11" fill="none" stroke-linecap="round"/><path d="M${T[0]} ${T[1]}Q${(T[0] + U[0]) / 2} ${(T[1] + U[1]) / 2 + 9} ${U[0]} ${U[1]}" stroke="${winter ? '#B9CBDA' : '#7F5319'}" stroke-width="5" fill="none" stroke-linecap="round"/>
+    <g transform="translate(118 130)"><path d="M-8 2V-24H8V9Z" fill="#B9654A"/><path d="M2 6V-24H8V9Z" fill="#8F4733"/><path d="M-8-16H2M-3-9H8M-8-2H2" stroke="#E2A488" stroke-width="1.600"/><path d="M-11-28H11V-22H-11Z" fill="${winter ? '#fff' : '#CFC6BA'}"/></g>`;
   const fass = (x, y) => `<g transform="translate(${x} ${y})"><ellipse cx="6" cy="3" rx="18" ry="6" fill="#23330F" opacity=".28"/><path d="M-12-30Q-17-14-12 1Q0 7 12 1Q17-14 12-30Z" fill="url(#f${n})"/><path d="M-14-22Q0-16 14-22M-14-7Q0-1 14-7" stroke="#5C5650" stroke-width="3.500" fill="none"/><ellipse cy="-30" rx="12" ry="5" fill="#D6A269"/><ellipse cy="-30" rx="8.500" ry="3.200" fill="${winter ? '#E4EEF5' : '#6BB6CF'}"/></g>`;
   const ballen = (x, y) => `<g transform="translate(${x} ${y})"><ellipse cx="8" cy="3" rx="32" ry="8" fill="#23330F" opacity=".28"/>${poly([[-28, -12], [0, 2], [0, -20], [-28, -34]], '#C8922F')}${poly([[0, 2], [28, -12], [28, -34], [0, -20]], '#E3B04A')}${poly([[-28, -34], [0, -20], [28, -34], [0, -48]], '#FFDD7C')}${strich(striche(61, 30, 0, -34, 18, 8, 7, () => .5), '#C8922F', 1.500, .8)}${strich(striche(62, 24, 14, -16, 10, 10, 7, () => -.5), '#FFE79E', 1.500, .8)}<path d="M-14-5v-22L14-41M14-5v-22L-14-41" stroke="#B94F69" stroke-width="3" fill="none"/></g>`;
   const defs = `${radial('r' + n, [[0, c.g[0]], [.5, c.g[1]], [1, c.g[2]]], .4, .3, .9)}${radial('l' + n, [[0, c.l[0]], [.6, c.l[1]], [1, c.l[2]]], .32, .25, .85)}${linear('d' + n, ...c.stroh)}<linearGradient id="f${n}"><stop stop-color="#C98F57"/><stop offset=".4" stop-color="#B0743F"/><stop offset="1" stop-color="#6E4323"/></linearGradient>${radial('p' + n, winter ? [[0, '#F4FBFF'], [1, '#B5D3E4']] : [[0, '#7DF0E6'], [.55, '#25C3CC'], [1, '#0E8FAA']])}${radial('o' + n, [[0, '#E9DCC6'], [.55, '#BBAA95'], [1, '#7A6C60']], .35, .2, .9)}`;
@@ -51,6 +52,14 @@ function maler(jahr, nacht) {
 
 // Hintergrund ohne Deko, einmal gezeichnet und danach unbewegt. Jedes Grundstück hat sein eigenes Bild:
 // „boden“ liegt unter dem Gras, „oben“ darüber. Unterhalb von y = 334 bleibt überall Wiese für Tiere und Deko.
+const OBSTBAEUME = [[58, 182], [148, 176], [240, 180], [332, 174], [102, 270], [196, 264], [290, 272]].map(([x, y], i) => [x, y, i < 4 ? .88 : 1, 500 + i * 9, 1]);
+const WALDRAND = [[-4, 84, .9], [44, 70, 1], [96, 78, .85], [142, 66, .95], [196, 80, .9], [246, 68, 1], [298, 82, .9], [346, 70, 1], [392, 88, .95]].map(([x, y, k], i) => [x, y, k, 100 + i * 7]);
+const LEITER = { html: `<path d="M214 276L198 196M230 272L212 194" stroke="${HOLZ[0]}" stroke-width="5" stroke-linecap="round"/><path d="M213 264l14-4M210 248l14-4M207 232l14-4M204 216l14-4" stroke="${HOLZ[3]}" stroke-width="4" stroke-linecap="round"/>`, x: 190, y: 186, w: 46, h: 96 };
+// Bäume wiegen sich im Wind und kommen deshalb einzeln, von hinten nach vorn
+export function baeume({ jahr, nacht }, ort) {
+  const m = maler(jahr, nacht);
+  return { defs: m.defs, davor: ort === 'obst' ? LEITER : null, liste: [...WALDRAND, ...(ort === 'obst' ? OBSTBAEUME : [])].map(([x, y, k, seed, apfel]) => ({ x, y, k, html: m.baum(0, 0, 1, seed, apfel) })) };
+}
 const BILDER = {
   hof: ({ c, winter, beet, fels, busch, stall, fass, ballen, zaun }) => ({
     boden: `<path d="M188 300C236 324 196 372 214 420S176 560 206 720" stroke="${c.wr}" stroke-width="54" fill="none" opacity=".6"/><path d="M188 298C236 322 196 370 214 418S176 558 206 720" stroke="${c.weg}" stroke-width="44" fill="none"/><path d="${tupfen(51, 34, 206, 470, 16, 190, 2.800)}" fill="${c.wr}" opacity=".5"/>`,
@@ -58,10 +67,9 @@ const BILDER = {
   ${[[212, 336], [196, 360], [208, 384], [224, 412], [204, 436], [190, 466], [206, 498], [186, 530]].map(([x, y]) => trittstein(x, y, c, winter)).join('')}<ellipse cx="130" cy="486" rx="70" ry="26" fill="${c.weg}" opacity=".7"/>
   ${busch(386, 300, .9, 201, '#F58FB4')}${busch(16, 356, .8, 221, '#F58FB4')}${fels(372, 556, 54, 36)}${busch(340, 562, .8, 231, '#F58FB4')}${fels(246, 338, 30, 20)}`,
   }),
-  obst: ({ c, winter, baum, fels, busch, ballen, zaun }) => ({
+  obst: ({ c, winter, fels, busch, ballen, zaun }) => ({
     boden: `<path d="M-20 452C70 420 140 486 220 462S330 420 410 446" stroke="${c.wr}" stroke-width="50" fill="none" opacity=".6"/><path d="M-20 450C70 418 140 484 220 460S330 418 410 444" stroke="${c.weg}" stroke-width="41" fill="none"/>`,
-    oben: `${[[58, 182], [148, 176], [240, 180], [332, 174], [102, 270], [196, 264], [290, 272]].map(([x, y], i) => `<ellipse cx="${x + 2}" cy="${y + 3}" rx="36" ry="13" fill="${c.erde}" opacity="${winter ? .35 : .55}"/>${baum(x, y, i < 4 ? .88 : 1, 500 + i * 9, 1)}`).join('')}
-  <path d="M214 276L198 196M230 272L212 194" stroke="${HOLZ[0]}" stroke-width="5" stroke-linecap="round"/><path d="M213 264l14-4M210 248l14-4M207 232l14-4M204 216l14-4" stroke="${HOLZ[3]}" stroke-width="4" stroke-linecap="round"/>
+    oben: `${OBSTBAEUME.map(([x, y]) => `<ellipse cx="${x + 2}" cy="${y + 3}" rx="36" ry="13" fill="${c.erde}" opacity="${winter ? .35 : .55}"/>`).join('')}
   ${zaun(-6, 322, 66, 340, 3)}${ballen(350, 318)}${busch(22, 372, .7, 241, '#FFD06B')}${busch(382, 392, .8, 251, '#FFD06B')}${fels(20, 560, 46, 32)}${fels(52, 572, 28, 19)}${busch(384, 610, .9, 261, '#FFF0DC')}
   ${winter ? '' : [[150, 322], [166, 330], [246, 318], [318, 336], [92, 326]].map(([x, y]) => `<circle cx="${x}" cy="${y}" r="5" fill="#D93A48"/><circle cx="${x - 1.500}" cy="${y - 1.500}" r="1.700" fill="#FFC1BE"/>`).join('')}`,
   }),
@@ -84,19 +92,14 @@ const BILDER = {
 const trittstein = (x, y, c, winter) => `<ellipse cx="${x}" cy="${y + 2}" rx="15" ry="7" fill="${c.wr}"/><ellipse cx="${x}" cy="${y}" rx="14" ry="6.500" fill="${winter ? '#F4F6F8' : '#F2E3C4'}"/>`;
 
 export function szene({ jahr, nacht, abend }, ort = 'hof') {
-  const m = maler(jahr, nacht), { c, n, defs, baum } = m, bild = BILDER[ort](m);
+  const m = maler(jahr, nacht), { c, n, defs } = m, bild = BILDER[ort](m);
   return `<svg class="szene" viewBox="0 0 390 720" aria-hidden="true"><defs>${defs}${linear('h' + n, '#FF9E6B', '#FFC58A', '#F58FB4')}</defs>
   <path d="M0 0h390v720H0z" fill="url(#r${n})"/><g fill="${c.g[0]}" opacity=".55"><ellipse cx="110" cy="440" rx="120" ry="44"/><ellipse cx="290" cy="540" rx="120" ry="46"/></g>${bild.boden}
   ${strich(striche(71, 120, 195, 420, 260, 330, 8, () => -1.400), c.t2, 1.800, .4)}${strich(striche(72, 120, 195, 400, 260, 330, 8, () => -1.700), c.t1, 1.800, .7)}
-  ${[[-4, 84, .9], [44, 70, 1], [96, 78, .85], [142, 66, .95], [196, 80, .9], [246, 68, 1], [298, 82, .9], [346, 70, 1], [392, 88, .95]].map(([x, y, k], i) => baum(x, y, k, 100 + i * 7)).join('')}
   ${bild.oben}
   ${jahr === 'fruehling' ? strich(tupfen(91, 46, 195, 470, 200, 230, 1.600), '#fff', 2.400, .8) : ''}${jahr === 'herbst' ? `<path d="${tupfen(92, 40, 195, 470, 200, 230, 3)}" fill="#E5852B" opacity=".7"/><path d="${tupfen(93, 30, 195, 470, 200, 230, 2.600)}" fill="#B9452A" opacity=".6"/>` : ''}
   ${abend ? `<path d="M0 0h390v720H0z" fill="url(#h${n})" opacity=".24"/>` : ''}${nacht ? `<path d="M0 0h390v720H0z" fill="#1B1B5A" opacity=".5"/>${ort === 'hof' ? '<circle cx="178" cy="212" r="34" fill="#FFD770" opacity=".22"/><circle cx="178" cy="212" r="9" fill="#FFE08A"/>' : ''}` : ''}</svg>`;
 }
-
-// Was sich bewegt, liegt in eigenen Ebenen. So muss das iPhone den Hintergrund nie neu malen.
-export const gluehwuermchen = () => `<svg class="gluehen" viewBox="0 0 390 720" aria-hidden="true"><g fill="#FFF2A0">${[[70, 420], [130, 380], [250, 372], [310, 350], [90, 520], [340, 500], [230, 470], [180, 600], [300, 590]].map(([x, y]) => `<circle cx="${x}" cy="${y}" r="2.600"/><circle cx="${x}" cy="${y}" r="7" opacity=".25"/>`).join('')}</g></svg>`;
-export const schneefall = () => { const d = tupfen(81, 60, 195, 360, 230, 400, 2.600); return `<svg class="schnee" viewBox="0 0 390 1440" aria-hidden="true"><path d="${d}" fill="#fff" opacity=".9"/><path transform="translate(0 720)" d="${d}" fill="#fff" opacity=".9"/></svg>`; };
 
 // ---------- Deko ----------
 const schatten = (rx, ry = rx * .28, x = 5) => `<ellipse cx="${x}" cy="1" rx="${rx}" ry="${ry}" fill="#1F3310" opacity=".28"/>`;

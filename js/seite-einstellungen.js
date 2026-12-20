@@ -1,6 +1,6 @@
 // Einstellungen: oben das Aussehen mit Vorschau, darunter ein Bereich je Thema. Alles wirkt sofort.
 import { el, ICON, hinweis, frage } from './ui.js';
-import { wert, setze } from './einstellungen.js';
+import { handyRuhig, wert, setze } from './einstellungen.js';
 import { erstelleSicherung, liesSicherung, spieleEin } from './sicherung.js';
 import { leereAlles } from './db.js';
 import { tiefer, zurueck } from './zurueck.js';
@@ -119,7 +119,7 @@ async function albumZurueck() {
   hinweis('Rosi fängt noch einmal von vorn an');
 }
 const tierfreunde = (tabsNeu, neu) => [
-  gruppe(null, [schalter('Hof und Album', 'Aus bedeutet: nur die schlichte App', 'tierfreunde', () => { tabsNeu(); neu(); }), schalter('Bewegungen', 'Aus hält alle Tiere und Übergänge an', 'bewegung')]),
+  gruppe(null, [schalter('Hof und Album', 'Aus bedeutet: nur die schlichte App', 'tierfreunde', () => { tabsNeu(); neu(); }), schalter('Bewegungen', 'Aus hält alle Tiere und Übergänge an', 'bewegung', neu), handyRuhig() && wert('bewegung') && schalter('Trotz Handy-Einstellung', 'Dein Handy schaltet Animationen ab, zum Beispiel beim Stromsparen', 'trotzdem')].filter(Boolean)),
   ...wert('tierfreunde') ? [
     gruppe('Auf dem Hof', [schalter('Füttern und wachsen', 'Heu gibt es für jeden abgehakten Eintrag', 'hofFuettern'), schalter('Bauen', 'Gold für fertige Listen, für Deko und neue Grundstücke', 'hofDeko'), schalter('Tages- und Jahreszeiten', 'Abends schlafen die Tiere, im Winter schneit es', 'hofZeiten'), schalter('Gast-Tiere beim Einkauf', 'Ab und zu lugt ein Eselchen hervor', 'gastTiere')]),
     gruppe('Briefchen', [schalter('Der Esel bringt Briefchen', null, 'hofBriefe'), taste('Briefchen schreiben', 'Für den Menschen, der dich lieb hat', lade(() => import('./briefe.js'), b => b.schreibe()))]),

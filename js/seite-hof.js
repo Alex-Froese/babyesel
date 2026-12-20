@@ -1,9 +1,11 @@
 // Hof: Tiere streicheln und füttern, bauen, Album und Briefchen. Verlässt sie den Tab, hört alles auf.
-// Es gibt mehrere Grundstücke (ORTE in hof.js). Gezeichnet ist immer nur das, was gerade zu sehen ist.
-import { el, hinweis, ICON } from './ui.js';
-import { ruhig, wert } from './einstellungen.js';
-import { herz, portrait, tier } from './tiere.js';
-import { DEKO, dekoBild, gluehwuermchen, preis, regal, schneefall, szene } from './hofszene.js';
+// Es gibt mehrere Grundstücke (ORTE in hof.js). Gemalt wird alles in hofbuehne.js. Hier liegen nur unsichtbare Knöpfe
+// darüber: für Tastatur und Vorlesen bei den Tieren, zum Anfassen bei der Deko.
+import { el, frage, hinweis, ICON } from './ui.js';
+import { handyRuhig, ruhig, setze, wert } from './einstellungen.js';
+import { portrait } from './tiere.js';
+import { DEKO, dekoBild, preis, regal } from './hofszene.js';
+import { baueBuehne } from './hofbuehne.js';
 import { aendereTier, fuettere, gibZurueck, GOLD, HEU, HOECHSTENS, JE_GOLD, JE_STUFE, kaufe, kaufeOrt, ladeHof, LOHN, meldeNeues, neuerBrief, ORTE, stelleHin, stufe, STUFEN } from './hof.js';
 import { herzregen } from './herzen.js';
 import { tiefer } from './zurueck.js';
@@ -25,8 +27,12 @@ export function zeigeHof(seite, fuss) {
   fuss.replaceChildren();
 
   // ---------- Aufbau ----------
-  const grund = el('div'), buehne = el('div', { className: 'buehne' + (zeit.nacht ? ' nacht' : ''), onclick: e => { if (!e.target.closest('.vieh, .deko')) waehle(null); } }, grund);
-  const maleGrund = () => { grund.innerHTML = szene(zeit, ort) + (zeit.nacht && zeit.jahr !== 'winter' ? gluehwuermchen() : '') + (zeit.jahr === 'winter' ? schneefall() : ''); };
+  const leben = baueBuehne(zeit, { ruhig, platz: freierPlatz, ruhe: id => id === gewaehlt, steht: v => { const k = vieh.get(v.id); if (k) setzeOrt(k, v.x, v.y); } });
+  const buehne = el('div', { className: 'buehne' + (zeit.nacht ? ' nacht' : ''), onclick: e => {
+    if (e.target.closest('.vieh, .deko') || gestalten || !hof) return;
+    const r = leben.leinwand.getBoundingClientRect(), id = gesperrt() ? null : leben.wer((e.clientX - r.left) / einheit, (e.clientY - r.top) / einheit);
+    if (id) tippe(id); else waehle(null);
+  } }, leben.grund, leben.leinwand);
   const heuZahl = el('span', { textContent: '…' }), goldZahl = el('span', { textContent: '…' }), pult = el('div', { className: 'pult', hidden: true });
   const dekoKnopf = el('button', { textContent: 'Bauen', onclick: () => gestalte(!gestalten) });
   const albumKnopf = el('button', { textContent: 'Album', onclick: oeffneAlbum });
@@ -44,9 +50,13 @@ export function zeigeHof(seite, fuss) {
     obenWeg = oben;
     buehne.style.setProperty('--e', e + 'px');
     // Beim Bauen rückt der Hof hoch, damit auch die Sachen hinter dem Pult erreichbar sind
-    hub = gestalten ? zwischen(0, hub, pult.offsetHeight + 8) : 0;
+    // und ebenso, wenn das gewählte Tier sonst halb dahinter stünde
+    if (!gestalten) { const v = !pult.hidden && leben.tiere.get(gewaehlt); hub = v ? (v.y + 18 - oben) * e - (H - pult.offsetHeight - 12) : 0; }
+    hub = zwischen(0, hub, pult.hidden ? 0 : pult.offsetHeight + 8);
     buehne.style.transform = `translate(${(W - 390 * e) / 2 + wisch}px, ${-oben * e - hub}px)`;
+    leben.miss(e);
     for (const d of deko.values()) d.setze();
+    leben.neu();
   }
   const groesse = new ResizeObserver(messe);
   // Holt ein Stück Deko in die Mitte zwischen Knöpfen und Pult
@@ -96,13 +106,15 @@ export function zeigeHof(seite, fuss) {
   function wechsle(r, ziel = nachbar(r)) {
     if (!hof || !ziel || ziel === ort || wechselt) return;
     if (gestalten) gestalte(false);
-    const neu = () => { ort = ziel; maleOrt(); };
+    const neu = () => { ort = ziel; maleOrt(); }, bereit = leben.bereite(ziel).catch(() => {}); // Boden und Bäume müssen da sein, der Rest darf nachkommen
     seite.querySelector('.schild')?.remove();
     if (ruhig()) { wisch = 0; neu(); return messe(); }
     wechselt = true;
     wisch = -r * seite.clientWidth;
     messe();
-    spaeter(() => {
+    spaeter(async () => {
+      await bereit;
+      if (weg || !wechselt) return;
       neu();
       buehne.classList.add('geschoben');
       wisch = r * seite.clientWidth;
@@ -114,9 +126,10 @@ export function zeigeHof(seite, fuss) {
       wechselt = false;
     }, 240);
   }
+  const bereite = o => leben.bereite(o, hof.tiere.filter(t => !t.stall && t.ort === o), regal(o).filter(k => { const s = hof.deko.get(o === 'hof' ? k : `${k}@${o}`); return s ? s.steht : !preis(o, k); })).catch(() => {});
   function maleOrt() {
-    maleGrund();
-    for (const v of vieh.values()) v.knopf.remove();
+    leben.zeigeOrt(ort, gesperrt()).then(() => { for (const r of [1, -1]) if (!weg && nachbar(r)) spaeter(() => bereite(nachbar(r) ?? ort), r > 0 ? 600 : 1800); }).catch(nichtGeladen);
+    for (const k of vieh.values()) k.remove();
     vieh.clear();
     buehne.classList.toggle('gesperrt', gesperrt());
     dekoKnopf.hidden = gesperrt();
@@ -132,6 +145,7 @@ export function zeigeHof(seite, fuss) {
     const o = ORTE[ort], balken = el('i'), reicht = hof.gold >= o.preis;
     balken.style.transform = `scaleX(${Math.min(1, hof.gold / o.preis)})`;
     pult.hidden = false;
+    pult.dataset.zeigt = '';
     pult.replaceChildren(el('header', {}, el('div', {}, el('b', { textContent: o.name }), el('br'), el('small', { textContent: o.text }), el('div', { className: 'balken' }, balken))),
       el('button', { className: reicht ? 'voll2 breit' : 'leer2 breit', html: GOLD, onclick: kaufOrt }, reicht ? `Freischalten für ${o.preis}` : `${hof.gold} von ${o.preis} Gold`));
   }
@@ -159,21 +173,22 @@ export function zeigeHof(seite, fuss) {
   function maleDeko() {
     for (const d of deko.values()) d.knopf.remove();
     deko.clear();
+    leben.deko.clear();
     if (gesperrt()) return;
     for (const k of regal(ort)) if (gehoert(k) && steht(k)) baueDeko(k);
   }
   function baueDeko(k) {
     const d = DEKO[k], s = satz(k), p = { x: s?.x ?? d.x, y: s?.y ?? d.y };
-    const knopf = el('button', { className: 'deko', tabIndex: gestalten ? 0 : -1, ariaLabel: `${d.name} verschieben`, html: dekoBild(k, zeit) });
-    const eintrag = { knopf, p, r: d.r, setze: () => setzeOrt(knopf, p.x, Math.min(p.y, tiefste())) };
-    const [bx, by, bw] = d.b;
-    knopf.style.cssText = `--bx:${bx};--by:${by};--bw:${bw}`;
+    const knopf = el('button', { className: 'deko', tabIndex: gestalten ? 0 : -1, ariaLabel: `${d.name} verschieben` });
+    const bild = leben.stelle(k, { p, y: p.y }), eintrag = { knopf, p, r: d.r, setze: () => { bild.y = Math.min(p.y, tiefste()); setzeOrt(knopf, p.x, bild.y); leben.neu(); } };
+    const [bx, by, bw, bh] = d.b;
+    knopf.style.cssText = `--bx:${bx};--by:${by};--bw:${bw};--bh:${bh}`;
     const zieh = (x, y) => { p.x = Math.round(zwischen(16, x, 374)); p.y = Math.round(zwischen(d.min ?? 334, y, tiefste())); eintrag.setze(); };
     const id = schluessel(k), sichere = () => stelleHin(id, { x: p.x, y: p.y, steht: true }).then(([neu]) => hof.deko.set(id, neu)).catch(() => hinweis(NICHT_GESPEICHERT));
     let halt = null;
-    knopf.addEventListener('pointerdown', e => { if (!gestalten || !e.isPrimary) return; halt = { dx: p.x - e.clientX / einheit, dy: Math.min(p.y, tiefste()) - e.clientY / einheit }; knopf.setPointerCapture(e.pointerId); knopf.classList.add('gehoben'); });
+    knopf.addEventListener('pointerdown', e => { if (!gestalten || !e.isPrimary) return; halt = { dx: p.x - e.clientX / einheit, dy: Math.min(p.y, tiefste()) - e.clientY / einheit }; knopf.setPointerCapture(e.pointerId); bild.gehoben = true; });
     knopf.addEventListener('pointermove', e => { if (halt) zieh(e.clientX / einheit + halt.dx, e.clientY / einheit + halt.dy); });
-    const lass = () => { if (!halt) return; halt = null; knopf.classList.remove('gehoben'); sichere(); };
+    const lass = () => { if (!halt) return; halt = null; bild.gehoben = false; leben.neu(); sichere(); };
     knopf.addEventListener('pointerup', lass);
     knopf.addEventListener('pointercancel', lass);
     knopf.addEventListener('keydown', e => { const w = { ArrowLeft: [-8, 0], ArrowRight: [8, 0], ArrowUp: [0, -8], ArrowDown: [0, 8] }[e.key]; if (!gestalten || !w) return; e.preventDefault(); zieh(p.x + w[0], p.y + w[1]); sichere(); });
@@ -183,6 +198,7 @@ export function zeigeHof(seite, fuss) {
   }
   function gestalte(an) {
     gestalten = an;
+    leben.baut(an);
     waehle(null);
     seite.classList.toggle('gestaltet', an);
     dekoKnopf.setAttribute('aria-pressed', String(an));
@@ -199,6 +215,7 @@ export function zeigeHof(seite, fuss) {
         el('i', { html: dekoBild(k, { jahr: zeit.jahr, nacht: false }) }), el('b', { textContent: d.name }), meins ? el('small', { textContent: da ? 'Steht hier' : 'Hinstellen' }) : el('small', { html: GOLD }, String(kostet)));
     }));
     pult.hidden = false;
+    pult.dataset.zeigt = '';
     pult.replaceChildren(el('header', {}, el('div', {}, el('b', { textContent: `${ORTE[ort].name} schmücken` }), el('br'), el('small', { textContent: 'Zieh die Sachen, wohin du magst' })), el('button', { className: 'leer2', textContent: 'Fertig', onclick: () => gestalte(false) })), laden);
     laden.scrollLeft = alt;
     if (zu) laden.querySelector(`[data-k=${zu}]`)?.focus({ preventScroll: true });
@@ -228,7 +245,7 @@ export function zeigeHof(seite, fuss) {
     maleDeko();
     maleLaden(k);
     zeigeDeko(k);
-    deko.get(k)?.knopf.classList.add('freut');
+    if (leben.deko.has(k)) leben.deko.get(k).hopp = 1;
     hinweis(`Gekauft: ${d.name}`, { text: 'Rückgängig', tu: async () => {
       try { await gibZurueck(id, kostet); } catch { return hinweis(NICHT_GESPEICHERT); }
       await laden();
@@ -239,37 +256,47 @@ export function zeigeHof(seite, fuss) {
   }
 
   // ---------- Tiere ----------
-  function freierPlatz(eigen) {
-    let p;
-    for (let i = 0; i < 30; i++) {
-      p = { x: 44 + Math.random() * 300, y: 352 + Math.random() * Math.max(40, tiefste() - 110 - 352) };
-      const stoesst = [...deko.values()].some(d => Math.hypot((p.x - d.p.x) / d.r, (p.y - d.p.y) / (d.r * .5)) < 1) || [...vieh].some(([id, v]) => id !== eigen && Math.hypot(p.x - v.x, (p.y - v.y) * 1.600) < 66);
-      if (!stoesst) break;
+  // Ein freier Ort auf der Wiese. Für ein Tier, das schon da ist, muss auch der Weg dorthin frei von Deko sein, sonst kommt null
+  function freierPlatz(v) {
+    const da = v && v.x != null, nah = (p, d, k) => Math.hypot((p.x - d.p.x) / d.r, (p.y - d.p.y) / (d.r * .5)) < k;
+    let p = null, best = null, luft = -1;
+    for (let i = 0; i < 24; i++) {
+      p = { x: 48 + Math.random() * 294, y: 352 + Math.random() * Math.max(40, tiefste() - 110 - 352) };
+      if ([...deko.values()].some(d => nah(p, d, 1))) continue;
+      const eng = Math.min(999, ...[...leben.tiere.values()].filter(x => x.id !== v?.id).map(x => Math.hypot(p.x - x.x, (p.y - x.y) * 1.6)));
+      if (!da) { if (eng > luft) { luft = eng; best = p; } continue; } // am Anfang möglichst weit auseinander
+      if (eng < 70) continue;
+      const weite = Math.hypot(p.x - v.x, p.y - v.y);
+      if (weite < 45 || weite > 240) continue;
+      if (![.25, .5, .75].some(u => [...deko.values()].some(d => !nah(v, d, 1) && nah({ x: v.x + (p.x - v.x) * u, y: v.y + (p.y - v.y) * u }, d, .8)))) return p;
     }
-    return p;
+    return da ? null : best ?? p;
   }
   function maleTiere() {
     const da = hof.tiere.filter(t => !t.stall && t.ort === ort), bleiben = new Set(da.map(t => t.id));
-    for (const [id, v] of vieh) if (!bleiben.has(id)) { v.knopf.remove(); vieh.delete(id); }
+    for (const [id, k] of vieh) if (!bleiben.has(id)) { k.remove(); vieh.delete(id); leben.tiere.delete(id); }
     for (const t of da) {
-      let v = vieh.get(t.id);
-      if (!v) {
-        const knopf = el('button', { className: 'vieh', onclick: () => { if (gewaehlt !== t.id) waehle(t.id); streichle(t.id); } }, el('span', { html: tier(t.art, t.fell, { schlaf: zeit.nacht, muetze: zeit.muetze, herz: t.herz }) }));
-        v = { knopf, ...freierPlatz(t.id) };
-        vieh.set(t.id, v);
-        setzeOrt(knopf, v.x, v.y);
-        buehne.append(knopf);
+      let k = vieh.get(t.id);
+      const v = leben.setzeTier(t, stufe(t.futter), k ? null : freierPlatz());
+      if (!k) {
+        k = el('button', { className: 'vieh', onclick: () => tippe(t.id) });
+        vieh.set(t.id, k);
+        setzeOrt(k, v.x, v.y);
+        buehne.append(k);
       }
-      v.knopf.ariaLabel = `${t.name} streicheln`;
-      v.knopf.dataset.stufe = stufe(t.futter);
+      k.ariaLabel = `${t.name} streicheln`;
     }
+    leben.neu();
   }
+  function tippe(id) { if (gewaehlt !== id) waehle(id); leben.streichle(id); }
   const finde = id => hof.tiere.find(t => t.id === id);
   function waehle(id) {
     if (!hof) return;
     gewaehlt = id;
-    for (const [k, v] of vieh) v.knopf.classList.toggle('an', k === id);
+    if (id) seite.querySelector('.schild')?.remove(); // läge sonst über dem Pult
+    leben.waehle(id);
     if (id) malePult(); else if (!gestalten) { if (gesperrt()) maleAngebot(); else pult.hidden = true; }
+    if (!gestalten && !wechselt) messe();
   }
   // Solange ein Tier wächst, zählt der Balken bis zur nächsten Stufe. Große Tiere bedanken sich mit Gold.
   function malePult() {
@@ -277,6 +304,9 @@ export function zeigeHof(seite, fuss) {
     const ist = gross ? (t.futter - 2 * JE_STUFE) % JE_GOLD : t.futter % JE_STUFE, soll = gross ? JE_GOLD : JE_STUFE;
     balken.style.transform = `scaleX(${satt ? 1 : ist / soll})`;
     const waechst = wert('hofFuettern');
+    const kennung = [t.id, t.name, s, waechst, satt].join(), alt = pult.querySelector('.balken i');
+    if (pult.dataset.zeigt === kennung && !pult.hidden && alt) { alt.style.transform = balken.style.transform; const z = pult.querySelector('.ziel'); if (z) z.lastChild.data = `${ist} von ${soll}`; return; }
+    pult.dataset.zeigt = kennung;
     const fokus = pult.contains(document.activeElement) && document.activeElement.dataset.tu;
     pult.hidden = false;
     pult.replaceChildren(
@@ -284,59 +314,28 @@ export function zeigeHof(seite, fuss) {
         el('div', {}, el('b', { textContent: t.name }), waechst && el('small', { textContent: ' ' + STUFEN[s] }), waechst && el('div', { className: 'balken' + (gross ? ' golden' : '') }, balken)),
         waechst && (satt ? el('small', { textContent: 'Ausgewachsen' }) : el('small', { className: 'ziel', html: gross ? GOLD : '' }, `${ist} von ${soll}`))),
       el('div', { className: 'zwei' }, waechst && !satt && el('button', { className: 'voll2', 'data-tu': 'futter', html: HEU, onclick: () => fuettern(t.id) }, 'Füttern'),
-        el('button', { className: 'leer2', 'data-tu': 'herz', html: ICON.wuensche, onclick: () => streichle(t.id) }, 'Streicheln')));
+        el('button', { className: 'leer2', 'data-tu': 'herz', html: ICON.wuensche, onclick: () => leben.streichle(t.id) }, 'Streicheln')));
     if (fokus) (pult.querySelector(`[data-tu=${fokus}]`) ?? pult.querySelector('[data-tu=herz]')).focus({ preventScroll: true });
-  }
-  function fliege(v, html, n = 1) {
-    if (ruhig()) return;
-    const r = v.knopf.getBoundingClientRect(), q = seite.getBoundingClientRect();
-    for (let i = 0; i < n; i++) {
-      const h = el('div', { className: 'flug', ariaHidden: 'true', html });
-      h.style.cssText = `left:${r.left - q.left + r.width * (.2 + i * .2)}px;top:${r.top - q.top + r.height * .25 + i % 2 * 14}px;animation-delay:${i * 90}ms`;
-      seite.append(h);
-      spaeter(() => h.remove(), 1400);
-    }
-  }
-  function freut(v) { v.knopf.classList.remove('freut'); void v.knopf.offsetWidth; v.knopf.classList.add('freut'); }
-  function streichle(id) {
-    const v = vieh.get(id);
-    if (!v) return;
-    freut(v);
-    fliege(v, `<svg viewBox="-7 -7 14 13">${herz(0, 0, 1, '#E8718B')}</svg>`, 4);
   }
   async function fuettern(id) {
     if (hof.heu < 1) return hinweis('Kein Heu mehr. Jeder abgehakte Eintrag bringt neues.');
     let r;
     try { r = await fuettere(id, bauen); } catch { return hinweis(NICHT_GESPEICHERT); }
     if (weg || !r) return;
-    const t = finde(id), v = vieh.get(id);
+    const t = finde(id);
     t.futter = r.futter;
     hof.heu = r.heu;
     hof.gold = r.gold;
     zeigeVorrat();
     if (gewaehlt === id) malePult();
-    if (!v) return;
-    freut(v);
-    fliege(v, r.fund ? GOLD : HEU);
+    if (!vieh.has(id)) return;
+    leben.fuettere(id, r.fund);
     if (r.gewachsen) {
-      v.knopf.dataset.stufe = stufe(t.futter);
+      leben.setzeTier(t, stufe(t.futter));
+      leben.feiere(id);
       herzregen();
       hinweis(stufe(t.futter) < 2 ? `${t.name} ist gewachsen` : bauen ? `${t.name} ist jetzt groß und findet beim Füttern Gold` : `${t.name} ist jetzt groß`, null, 4000);
     }
-  }
-  function laufLos() {
-    if (zeit.nacht || document.hidden || ruhig() || gestalten || wechselt || !hof || document.querySelector('dialog[open]')) return;
-    const frei = [...vieh].filter(([id, v]) => id !== gewaehlt && !v.laeuft);
-    if (!frei.length) return;
-    const [id, v] = frei[Math.floor(Math.random() * frei.length)], p = freierPlatz(id), weite = Math.hypot(p.x - v.x, p.y - v.y), dauer = zwischen(1.200, weite / 42, 6);
-    v.knopf.style.setProperty('--dauer', dauer + 's');
-    v.knopf.classList.toggle('rechts', p.x > v.x && finde(id).art !== 'katze');
-    v.knopf.classList.remove('freut');
-    v.knopf.classList.add('geht');
-    v.laeuft = true;
-    Object.assign(v, p);
-    setzeOrt(v.knopf, p.x, p.y);
-    spaeter(() => { v.laeuft = false; v.knopf.classList.remove('geht'); }, dauer * 1000);
   }
 
   // ---------- Album, Briefchen, Begrüßung ----------
@@ -380,19 +379,18 @@ export function zeigeHof(seite, fuss) {
     if (!pult.hidden) return;
     zeigeSchild(`${t.name} ist eingezogen`, erste ? (wert('hofFuettern') ? 'Tipp sie an. Für jeden abgehakten Eintrag bekommst du Heu, damit wächst sie.' : 'Tipp sie an, sie mag Streicheln.')
       : t.stall ? 'Auf der Wiese ist es gerade voll, deshalb wartet das Tier im Stall. Im Album holst du es heraus.' : t.ort !== ort ? `Hier war es schon voll, such mal bei: ${ORTE[t.ort].name}.` : 'Ein Geschenk für deine fleißigen Einkäufe.');
-    if (vieh.has(t.id)) spaeter(() => streichle(t.id), 500);
+    if (vieh.has(t.id)) spaeter(() => leben.streichle(t.id), 900);
   }
 
-  let uhr = 0;
   function anhalten() {
-    clearInterval(uhr);
+    leben.aus();
     groesse.disconnect();
     uhren.forEach(clearTimeout);
     uhren.clear();
     seite.classList.remove('voll', 'gestaltet');
     seite.style.background = '';
     buehne.classList.remove('geschoben');
-    for (const v of vieh.values()) v.laeuft = false;
+    leben.baut(false);
     gestalten = wechselt = false;
     dekoKnopf.setAttribute('aria-pressed', 'false');
     griff = null;
@@ -402,17 +400,26 @@ export function zeigeHof(seite, fuss) {
     seite.classList.add('voll');
     seite.style.background = WIESE[zeit.nacht ? 'nacht' : zeit.jahr];
     seite.scrollTop = 0;
-    if (!grund.firstChild) maleGrund();
     seite.replaceChildren(buehne, hud, pult);
     messe();
     groesse.observe(seite);
-    uhr = setInterval(laufLos, 2600);
+    leben.bereite(ort).catch(() => {}); // malt schon, während die Daten kommen
     await laden();
     if (weg || imAlbum) return;
     maleOrt();
+    leben.an();
     malePost();
     meldeNeues(false).catch(() => {});
     await begruesse();
+    await frageBewegung();
+  }
+  // Manche Handys schalten Animationen ab, etwa beim Stromsparen. Dann stünde der Hof still, deshalb fragt er ein einziges Mal nach
+  async function frageBewegung() {
+    if (weg || imAlbum || !handyRuhig() || !wert('bewegung') || wert('trotzdem') !== null || document.querySelector('dialog[open]')) return;
+    const a = await frage('Sollen sich die Tiere bewegen?', 'Dein Handy schaltet Animationen gerade ab, zum Beispiel beim Stromsparen. Dann stehen auf dem Hof alle still.', [{ text: 'Ja, bewegen', wert: 'ja', art: 'haupt' }, { text: 'Nein', wert: 'nein' }]);
+    if (!a) return;
+    await setze('trotzdem', a === 'ja');
+    if (!weg && !imAlbum) leben.an();
   }
   const nichtGeladen = f => { console.error(f); hinweis('Der Hof ließ sich gerade nicht laden.'); };
   starte().catch(nichtGeladen);
