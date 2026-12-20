@@ -8,7 +8,7 @@
 //   brief:<id>     { text, gelesen }
 // Namen, die sie selbst vergibt, stehen in der Einstellung „namen“, weil sie auch das Kopfbild braucht.
 import { aendere, alle, neueId, speichereMehrere } from './db.js';
-import { ruhig, setze, wert } from './einstellungen.js';
+import { partner, ruhig, setze, wert } from './einstellungen.js';
 import { FOTOS, GRUPPEN } from './fotos.js';
 import { el } from './ui.js';
 
@@ -129,7 +129,7 @@ export const versiegle = texte => speichereMehrere('album', texte.map((text, i) 
 
 // Läuft kurz nach dem Start: wartet ein Briefchen, bekommt der Hof-Tab einen Punkt
 export async function pruefePost() {
-  if (!wert('tierfreunde')) return;
+  if (!wert('tierfreunde') || partner()) return;
   const b = neuerBrief((await ladeHof()).briefe);
   if (b && wert('gemeldet') !== b.id) { await setze('gemeldet', b.id); await meldeNeues(true); }
 }

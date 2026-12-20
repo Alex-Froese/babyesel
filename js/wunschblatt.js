@@ -28,7 +28,7 @@ export function bearbeiteWunsch(w, { loesche, wiederOffen }) {
     if (weg) return;
     const neu = { titel: titel.value.trim(), preis: preis.lies(), link: link.lies(), notiz: notiz.value.trim(), bildId: await foto.lies(), herz, spar };
     if (w.id ? Object.keys(neu).every(k => neu[k] === w[k]) : !neu.titel && !neu.link && !neu.bildId && !neu.notiz) return;
-    try { await speichere('wishes', { ...w, ...neu }); w = { ...w, ...neu }; } catch { schiefGegangen(); }
+    try { await speichere('wishes', w.id ? { id: w.id, ...neu } : { ...w, ...neu }); w = { ...w, ...neu }; } catch { schiefGegangen(); }
   }
   // Wer kurz zu Safari wechselt, um einen Link zu holen, soll nichts verlieren
   const beiWechsel = () => { if (document.hidden && w.id) sichern(); };

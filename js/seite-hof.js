@@ -1,8 +1,10 @@
 // Hof: Tiere streicheln und füttern, bauen, Album und Briefchen. Verlässt sie den Tab, hört alles auf.
 // Es gibt mehrere Grundstücke (ORTE in hof.js). Gemalt wird alles in hofbuehne.js. Hier liegen nur unsichtbare Knöpfe
 // darüber: für Tastatur und Vorlesen bei den Tieren, zum Anfassen bei der Deko.
+// Auf dem Partner-Handy ist es ihr Hof zum Anschauen: streicheln geht, alles andere ist gesperrt.
 import { el, frage, hinweis, ICON } from './ui.js';
-import { handyRuhig, ruhig, setze, wert } from './einstellungen.js';
+import { beiAenderung } from './db.js';
+import { handyRuhig, partner, ruhig, setze, wert } from './einstellungen.js';
 import { portrait } from './tiere.js';
 import { DEKO, dekoBild, preis, regal } from './hofszene.js';
 import { baueBuehne } from './hofbuehne.js';
@@ -22,7 +24,7 @@ function stimmung() {
 
 export function zeigeHof(seite, fuss) {
   let weg = false, hof = null, gewaehlt = null, gestalten = false, unten = 720, brief = null, einheit = 1, hub = 0, obenWeg = 0, ort = 'hof', wisch = 0, wechselt = false, imAlbum = false;
-  const zeit = stimmung(), vieh = new Map(), deko = new Map(), uhren = new Set(), bauen = wert('hofDeko');
+  const zeit = stimmung(), vieh = new Map(), deko = new Map(), uhren = new Set(), schaut = partner(), bauen = wert('hofDeko') && !schaut, fuettert = wert('hofFuettern') && !schaut;
   const spaeter = (fn, ms) => { const u = setTimeout(() => { uhren.delete(u); if (!weg) fn(); }, ms); uhren.add(u); };
   fuss.replaceChildren();
 
@@ -41,8 +43,8 @@ export function zeigeHof(seite, fuss) {
   const links = pfeil(-1, 'Voriges Grundstück'), rechts = pfeil(1, 'Nächstes Grundstück'), ortName = el('b', { role: 'status' });
   const wegweiser = el('div', { className: 'wegweiser' }, links, ortName, rechts);
   const hud = el('div', { className: 'hud' },
-    el('div', { className: 'vorrat' }, wert('hofFuettern') && el('span', { role: 'img', ariaLabel: 'Heu', html: HEU }), wert('hofFuettern') && heuZahl, bauen && el('span', { role: 'img', ariaLabel: 'Gold', html: GOLD }), bauen && goldZahl),
-    albumKnopf, briefKnopf, el('div', { className: 'zweite' }, wegweiser, bauen && dekoKnopf));
+    el('div', { className: 'vorrat' }, wert('hofFuettern') && el('span', { role: 'img', ariaLabel: 'Heu', html: HEU }), wert('hofFuettern') && heuZahl, (bauen || schaut) && el('span', { role: 'img', ariaLabel: 'Gold', html: GOLD }), (bauen || schaut) && goldZahl),
+    albumKnopf, briefKnopf, el('div', { className: 'zweite' }, wegweiser, bauen && dekoKnopf, schaut && el('span', { textContent: 'Ihr Hof' })));
 
   function messe() {
     const W = seite.clientWidth, H = seite.clientHeight, e = einheit = Math.max(W / 390, H / 720), oben = zwischen(0, 720 - H / e, 70);
@@ -300,7 +302,7 @@ export function zeigeHof(seite, fuss) {
   }
   // Solange ein Tier wächst, zählt der Balken bis zur nächsten Stufe. Große Tiere bedanken sich mit Gold.
   function malePult() {
-    const t = finde(gewaehlt), s = stufe(t.futter), gross = s === 2, satt = gross && !bauen, balken = el('i');
+    const t = finde(gewaehlt), s = stufe(t.futter), gross = s === 2, satt = gross && !bauen && !schaut, balken = el('i');
     const ist = gross ? (t.futter - 2 * JE_STUFE) % JE_GOLD : t.futter % JE_STUFE, soll = gross ? JE_GOLD : JE_STUFE;
     balken.style.transform = `scaleX(${satt ? 1 : ist / soll})`;
     const waechst = wert('hofFuettern');
@@ -313,7 +315,7 @@ export function zeigeHof(seite, fuss) {
       el('header', {}, el('button', { className: 'kopfb', 'data-tu': 'blatt', ariaLabel: `Mehr über ${t.name}`, html: portrait(t.art, t.fell, { herz: t.herz }), onclick: () => oeffneTier(t) }),
         el('div', {}, el('b', { textContent: t.name }), waechst && el('small', { textContent: ' ' + STUFEN[s] }), waechst && el('div', { className: 'balken' + (gross ? ' golden' : '') }, balken)),
         waechst && (satt ? el('small', { textContent: 'Ausgewachsen' }) : el('small', { className: 'ziel', html: gross ? GOLD : '' }, `${ist} von ${soll}`))),
-      el('div', { className: 'zwei' }, waechst && !satt && el('button', { className: 'voll2', 'data-tu': 'futter', html: HEU, onclick: () => fuettern(t.id) }, 'Füttern'),
+      el('div', { className: 'zwei' }, fuettert && !satt && el('button', { className: 'voll2', 'data-tu': 'futter', html: HEU, onclick: () => fuettern(t.id) }, 'Füttern'),
         el('button', { className: 'leer2', 'data-tu': 'herz', html: ICON.wuensche, onclick: () => leben.streichle(t.id) }, 'Streicheln')));
     if (fokus) (pult.querySelector(`[data-tu=${fokus}]`) ?? pult.querySelector('[data-tu=herz]')).focus({ preventScroll: true });
   }
@@ -356,7 +358,7 @@ export function zeigeHof(seite, fuss) {
   }
   function malePost() {
     brief = neuerBrief(hof.briefe);
-    briefKnopf.hidden = !wert('hofBriefe') || !brief && !hof.briefe.some(b => b.gelesen);
+    briefKnopf.hidden = schaut || !wert('hofBriefe') || !brief && !hof.briefe.some(b => b.gelesen);
     briefKnopf.classList.toggle('neu2', !!brief);
     briefKnopf.ariaLabel = brief ? 'Ein neues Briefchen öffnen' : 'Briefchen';
   }
@@ -365,6 +367,7 @@ export function zeigeHof(seite, fuss) {
 
   // Wer neu eingezogen ist, wird einmal begrüßt und bekommt einen Platz: zu Hause, sonst auf einem anderen Grundstück, sonst im Stall
   async function begruesse() {
+    if (schaut) return;
     const neue = hof.tiere.filter(t => !t.seit);
     if (!neue.length) return;
     const t = neue.at(-1), erste = t.id === 'rosi';
@@ -423,5 +426,24 @@ export function zeigeHof(seite, fuss) {
   }
   const nichtGeladen = f => { console.error(f); hinweis('Der Hof ließ sich gerade nicht laden.'); };
   starte().catch(nichtGeladen);
-  return () => { weg = true; anhalten(); };
+  // Vom anderen Handy kam etwas: bei ihr ein Briefchen, bei ihm der neue Stand ihres Hofs. Mehreres kurz hintereinander zählt als eins
+  let frischUhr = 0;
+  const frische = async () => {
+    if (weg || imAlbum || !hof) return;
+    if (wechselt || griff || gestalten) return void (frischUhr = setTimeout(frische, 800));
+    await laden();
+    if (weg || imAlbum) return;
+    malePost();
+    if (!schaut) return;
+    if (gesperrt()) ort = 'hof';
+    wegweiser.hidden = sichtbar().length < 2;
+    ortName.textContent = ORTE[ort].name;
+    links.disabled = !nachbar(-1);
+    rechts.disabled = !nachbar(1);
+    maleDeko();
+    maleTiere();
+    if (gewaehlt && vieh.has(gewaehlt)) malePult(); else waehle(null);
+  };
+  const abmelden = beiAenderung((s, fremd) => { if (s !== 'album' || !fremd) return; clearTimeout(frischUhr); frischUhr = setTimeout(() => frische().catch(nichtGeladen), 500); });
+  return () => { weg = true; clearTimeout(frischUhr); abmelden(); anhalten(); };
 }

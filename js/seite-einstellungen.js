@@ -1,6 +1,6 @@
 // Einstellungen: oben das Aussehen mit Vorschau, darunter ein Bereich je Thema. Alles wirkt sofort.
 import { el, ICON, hinweis, frage } from './ui.js';
-import { handyRuhig, wert, setze } from './einstellungen.js';
+import { handyRuhig, partner, wert, setze } from './einstellungen.js';
 import { erstelleSicherung, liesSicherung, spieleEin } from './sicherung.js';
 import { leereAlles } from './db.js';
 import { tiefer, zurueck } from './zurueck.js';
@@ -121,20 +121,20 @@ async function albumZurueck() {
 const tierfreunde = (tabsNeu, neu) => [
   gruppe(null, [schalter('Hof und Album', 'Aus bedeutet: nur die schlichte App', 'tierfreunde', () => { tabsNeu(); neu(); }), schalter('Bewegungen', 'Aus hält alle Tiere und Übergänge an', 'bewegung', neu), handyRuhig() && wert('bewegung') && schalter('Trotz Handy-Einstellung', 'Dein Handy schaltet Animationen ab, zum Beispiel beim Stromsparen', 'trotzdem')].filter(Boolean)),
   ...wert('tierfreunde') ? [
-    gruppe('Auf dem Hof', [schalter('Füttern und wachsen', 'Heu gibt es für jeden abgehakten Eintrag', 'hofFuettern'), schalter('Bauen', 'Gold für fertige Listen, für Deko und neue Grundstücke', 'hofDeko'), schalter('Tages- und Jahreszeiten', 'Abends schlafen die Tiere, im Winter schneit es', 'hofZeiten'), schalter('Gast-Tiere beim Einkauf', 'Ab und zu lugt ein Eselchen hervor', 'gastTiere')]),
-    gruppe('Briefchen', [schalter('Der Esel bringt Briefchen', null, 'hofBriefe'), taste('Briefchen schreiben', 'Für den Menschen, der dich lieb hat', lade(() => import('./briefe.js'), b => b.schreibe()))]),
-    gruppe(null, [taste('Album zurücksetzen', null, albumZurueck, 'gefahr')]),
-  ] : [],
+    !partner() && gruppe('Auf dem Hof', [schalter('Füttern und wachsen', 'Heu gibt es für jeden abgehakten Eintrag', 'hofFuettern'), schalter('Bauen', 'Gold für fertige Listen, für Deko und neue Grundstücke', 'hofDeko'), schalter('Tages- und Jahreszeiten', 'Abends schlafen die Tiere, im Winter schneit es', 'hofZeiten'), schalter('Gast-Tiere beim Einkauf', 'Ab und zu lugt ein Eselchen hervor', 'gastTiere')]),
+    !partner() && gruppe('Briefchen', [schalter('Der Esel bringt Briefchen', null, 'hofBriefe')]),
+    !partner() && gruppe(null, [taste('Album zurücksetzen', null, albumZurueck, 'gefahr')]),
+  ].filter(Boolean) : [],
 ];
 const app = () => [
   gruppe(null, [eingabe('appName', 'Name der App', 'Babyesel Shopping'), !istInstalliert() && taste('App installieren', 'Holt den Babyesel auf deinen Bildschirm', zeigeAnleitung)], 'Der Name unter dem Icon bleibt so, wie er beim Installieren war.'),
-  gruppe('Gemeinsame Liste', [el('div', { className: 'zeile', 'aria-disabled': 'true' }, beschriftet('Zusammen einkaufen', 'Kommt bald'), el('input', { type: 'checkbox', className: 'schalter', disabled: true, ariaLabel: 'Gemeinsame Liste, kommt bald' }))], 'Dann seht ihr beide Einkauf und Wünsche und tragt gemeinsam ein. Der Tresor bleibt nur bei dir.'),
+  gruppe('Gemeinsame Liste', [taste('Handys verbinden', wert('verbindung') ? `Verbunden seit ${datum(wert('verbindung').seit)}` : 'Einkauf und Wünsche zu zweit', lade(() => import('./verbinden.js'), v => v.zeigeVerbinden()))], 'Ihr seht beide Einkauf und Wünsche und tragt gemeinsam ein. Der Tresor bleibt nur bei dir.'),
 ];
 const daten = () => {
   const datei = el('input', { type: 'file', accept: DATEIARTEN, hidden: true, id: 'sicherung-datei', onchange: () => { const d = datei.files[0]; datei.value = ''; if (d) zurueckholen(d); } }), letzte = wert('letzteSicherung');
   return [
     gruppe('Sicherung', [taste('Sicherung speichern', letzte ? 'Zuletzt am ' + datum(letzte) : 'Noch keine Sicherung', sichern), taste('Sicherung einspielen', null, () => datei.click()), schalter('Daran erinnern', 'Höchstens einmal im Monat', 'sicherungErinnern')], 'In der Datei steckt alles, auch deine Bilder. Der Tresor bleibt darin verschlüsselt.'),
-    gruppe(null, [taste('Alles löschen', null, allesLoeschen, 'gefahr')], 'Alles bleibt auf diesem Gerät. Nichts wird ins Internet geschickt.'), datei,
+    gruppe(null, [taste('Alles löschen', null, allesLoeschen, 'gefahr')], wert('verbindung') ? 'Einkauf, Wünsche und der Hof gehen verschlüsselt an euer anderes Handy. Der Tresor bleibt auf diesem Gerät.' : 'Alles bleibt auf diesem Gerät. Nichts wird ins Internet geschickt.'), datei,
   ];
 };
 // Name, Symbol aus ICON, was darin steckt, Inhalt

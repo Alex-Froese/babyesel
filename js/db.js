@@ -4,8 +4,7 @@
 const NAME = 'babyesel';
 const VERSION = 1;
 export const STORES = ['items', 'categories', 'wishes', 'images', 'album', 'settings', 'vault'];
-// Der Tresor wird niemals synchronisiert.
-export const SYNC_STORES = STORES.filter(s => s !== 'vault');
+// Der Tresor wird niemals synchronisiert. Was hinausgeht, steht in sync.js.
 
 let verbindung = null;
 function oeffne() {
@@ -72,7 +71,8 @@ export async function geraeteId() {
 
 const horcher = new Set();
 export const beiAenderung = fn => { horcher.add(fn); return () => horcher.delete(fn); };
-export const melde = store => horcher.forEach(fn => fn(store));
+// fremd: kam vom anderen Handy und nicht von einem Tipp hier
+export const melde = (store, fremd = false) => horcher.forEach(fn => fn(store, fremd));
 
 export async function alle(store, mitGeloeschten = false) {
   const r = await transaktion([store], 'readonly', (tx, erg) => {

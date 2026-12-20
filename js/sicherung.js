@@ -1,6 +1,7 @@
 // Sicherung: eine einzige Datei mit allen Daten und Bildern. Der Tresor bleibt darin verschlüsselt,
 // weil er schon verschlüsselt im Speicher liegt.
 import { STORES, transaktion, geraeteId } from './db.js';
+import { wert } from './einstellungen.js';
 
 const KENNUNG = 'babyesel-sicherung';
 const FORMAT = 1;
@@ -13,14 +14,14 @@ async function zuText(blob) {
 }
 const zuBlob = ({ typ, daten }) => new Blob([Uint8Array.from(atob(daten), z => z.charCodeAt(0))], { type: typ });
 
-async function einpacken(w) {
+export async function einpacken(w) {
   if (w instanceof Blob) return { $blob: { typ: w.type, daten: await zuText(w) } };
   if (w instanceof ArrayBuffer || ArrayBuffer.isView(w)) return { $bytes: await zuText(new Blob([w])) };
   if (Array.isArray(w)) return Promise.all(w.map(einpacken));
   if (w && typeof w === 'object') return Object.fromEntries(await Promise.all(Object.entries(w).map(async ([k, v]) => [k, await einpacken(v)])));
   return w;
 }
-function auspacken(w) {
+export function auspacken(w) {
   if (Array.isArray(w)) return w.map(auspacken);
   if (w && typeof w === 'object') {
     if (w.$blob) return zuBlob(w.$blob);
@@ -58,14 +59,16 @@ export async function liesSicherung(datei) {
 }
 
 // Ersetzt alles in einem einzigen Schritt: Entweder klappt es ganz oder es bleibt alles, wie es war.
+// Sind die Handys verbunden, bleibt die Verbindung bestehen. Der nächste Abgleich vergleicht dann alles noch einmal.
 export async function spieleEin({ stores }) {
-  const deviceId = await geraeteId(), jetzt = Date.now();
+  const deviceId = await geraeteId(), jetzt = Date.now(), verbindung = wert('verbindung');
   await transaktion(STORES, 'readwrite', tx => {
     for (const s of STORES) {
       const ziel = tx.objectStore(s);
       ziel.clear();
-      for (const satz of stores[s]) if (!(s === 'settings' && satz.id === 'deviceId')) ziel.put(satz);
+      for (const { gesendet, ...satz } of stores[s]) if (!(s === 'settings' && (['deviceId', 'syncStand'].includes(satz.id) || verbindung && satz.id === 'verbindung'))) ziel.put(satz);
     }
+    if (verbindung) tx.objectStore('settings').put({ id: 'verbindung', value: verbindung, scope: 'geraet', createdAt: jetzt, updatedAt: jetzt, deletedAt: null, deviceId });
     tx.objectStore('settings').put({ id: 'deviceId', value: deviceId, scope: 'geraet', createdAt: jetzt, updatedAt: jetzt, deletedAt: null, deviceId });
   });
 }

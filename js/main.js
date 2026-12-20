@@ -1,5 +1,5 @@
 // Start der App: Einstellungen laden, Tabs aufbauen, Offline-Betrieb anmelden
-import { ladeEinstellungen, ruhig, setze, wert } from './einstellungen.js';
+import { ladeEinstellungen, partner, ruhig, setze, wert } from './einstellungen.js';
 import { el, ICON, hinweis } from './ui.js';
 import { beginne, ebene, zurueck } from './zurueck.js';
 import { zeigeEinkauf } from './seite-einkauf.js';
@@ -17,11 +17,12 @@ const spaet = (lade, zeige) => extra => {
   });
   return () => { weg = true; raeume?.(); };
 };
-const MODULE = { wuensche: () => import('./seite-wuensche.js'), hof: () => import('./seite-hof.js'), einstellungen: () => import('./seite-einstellungen.js'), tresor: () => import('./seite-tresor.js') };
+const MODULE = { wuensche: () => import('./seite-wuensche.js'), hof: () => import('./seite-hof.js'), einstellungen: () => import('./seite-einstellungen.js'), tresor: () => import('./seite-tresor.js'), briefe: () => import('./seite-briefe.js') };
 
 const BEREICHE = {
   einkauf: { name: 'Einkauf', zeige: () => zeigeEinkauf(seite, fuss, kopf) },
   wuensche: { name: 'Wünsche', zeige: spaet(MODULE.wuensche, m => m.zeigeWuensche(seite, fuss, kopf)) },
+  briefe: { name: 'Briefe', zeige: spaet(MODULE.briefe, m => m.zeigeBriefe(seite, fuss, kopf)) }, // nur auf dem Partner-Handy
   hof: { name: 'Hof', zeige: spaet(MODULE.hof, m => m.zeigeHof(seite, fuss)) },
   tresor: { name: 'Tresor', zeige: spaet(MODULE.tresor, m => m.zeigeTresor(seite, fuss, kopf)) },
   einstellungen: { zeige: spaet(MODULE.einstellungen, (m, extra) => m.zeigeEinstellungen(seite, fuss, maleTabs, extra)) },
@@ -46,11 +47,11 @@ function tippeTab(t) {
   else seite.scrollTo({ top: 0, behavior: ruhig() ? 'auto' : 'smooth' });
 }
 function maleTabs() {
-  const sichtbar = ['einkauf', 'wuensche', 'hof', 'tresor'].filter(t => t !== 'hof' || wert('tierfreunde'));
+  const sichtbar = ['einkauf', 'wuensche', 'briefe', 'hof', 'tresor'].filter(t => t === 'hof' ? wert('tierfreunde') : t !== 'briefe' || partner());
   if (!sichtbar.includes(vorher)) vorher = 'einkauf';
   // Ein langer Tresor-Name passt nicht unter das Symbol, dann steht dort einfach Tresor
   const name = t => t === 'tresor' && wert('tresorName').length <= 10 ? wert('tresorName') : BEREICHE[t].name;
-  tabs.replaceChildren(...sichtbar.map(t => el('button', { 'data-tab': t, className: t === 'hof' && t !== offen && wert('hofNeu') ? 'neu2' : '', html: ICON[t === 'tresor' ? wert('tresorSymbol') : t], onclick: () => tippeTab(t), ...(t === offen ? { 'aria-current': 'page' } : {}) }, name(t))));
+  tabs.replaceChildren(...sichtbar.map(t => el('button', { 'data-tab': t, className: t === 'hof' && t !== offen && wert('hofNeu') ? 'neu2' : '', html: ICON[t === 'tresor' ? wert('tresorSymbol') : t === 'briefe' ? 'brief' : t], onclick: () => tippeTab(t), ...(t === offen ? { 'aria-current': 'page' } : {}) }, name(t))));
 }
 
 addEventListener('tabs-neu', maleTabs);
@@ -104,7 +105,10 @@ try {
 }
 meldeOfflineAn();
 // Die übrigen Bereiche vorwärmen, damit auch der erste Tipp sofort reagiert
-setTimeout(() => Object.values(MODULE).forEach(lade => lade().catch(() => {})), 1500);
+setTimeout(() => Object.entries(MODULE).forEach(([t, lade]) => { if (t !== 'briefe' || partner()) lade().catch(() => {}); }), 1500);
+// Erst wenn die Liste längst da ist, schaut die App nach Neuem vom anderen Handy
+setTimeout(() => { if (wert('verbindung')) import('./sync.js').then(s => s.starte()).catch(f => console.warn('Abgleich nicht möglich', f)); }, 600);
+try { const art = sessionStorage.getItem('verbunden'); if (art) { sessionStorage.removeItem('verbunden'); import('./verbinden.js').then(v => v.begruesse(art)).catch(() => {}); } } catch { /* ohne Begrüßung */ }
 setTimeout(() => { if (offen) import('./hof.js').then(h => h.pruefePost()).catch(() => {}); }, 3000);
 setTimeout(() => { if (offen) Promise.resolve(erinnere()).catch(() => {}); }, 5000);
 // Aufräumen hat Zeit, bis die App längst bedienbar ist

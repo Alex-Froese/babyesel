@@ -1,6 +1,6 @@
 // Album: Tiere vom Hof und gesammelte Tierfotos. Was noch fehlt, ist ein zarter Umriss.
 import { blatt, el, hinweis, ICON } from './ui.js';
-import { setze, wert } from './einstellungen.js';
+import { partner, setze, wert } from './einstellungen.js';
 import { zurueck } from './zurueck.js';
 import { portrait, tier, umriss } from './tiere.js';
 import { FOTOS, GRUPPEN, tierbild } from './fotos.js';
@@ -9,6 +9,7 @@ import { aendereTier, benenne, HOECHSTENS, JE_STUFE, ladeHof, merkeGesehen, ORTE
 const NICHT_GESPEICHERT = 'Das konnte ich nicht speichern. Bitte noch einmal versuchen.';
 const datum = z => new Date(z).toLocaleDateString('de-DE', { day: 'numeric', month: 'long', year: 'numeric' });
 const namensfeld = (id, standard, danach) => {
+  if (partner()) return null; // ihr Hof: hier nur anschauen
   const f = el('input', { type: 'text', value: wert('namen')[id] ?? standard, maxLength: 24, enterKeyHint: 'done', autocomplete: 'off', onkeydown: e => { if (e.key === 'Enter') f.blur(); }, onchange: async () => {
     const neu = f.value.trim() || standard;
     f.value = neu;
@@ -33,7 +34,7 @@ export async function zeigeAlbum(seite, gilt) {
   const n = hof.naechstes ? hof.naechstes.ab - hof.einkaeufe : 0;
   const kopf = el('header', { className: 'kopf' }, el('button', { className: 'rund', ariaLabel: 'Zurück zum Hof', html: ICON.zurueck, onclick: () => zurueck() }), el('h1', { textContent: 'Album' }));
   seite.replaceChildren(kopf,
-    el('section', { className: 'gruppe' }, el('h2', { textContent: 'Auf deinem Hof' }),
+    el('section', { className: 'gruppe' }, el('h2', { textContent: partner() ? 'Auf ihrem Hof' : 'Auf deinem Hof' }),
       el('div', { className: 'karte sammlung' }, TIERE.map(t => {
         const x = hof.tiere.find(h => h.id === t.id);
         return x ? platz(zeichnung(portrait(t.art, t.fell, { herz: t.herz })), x.name, x.stall ? 'Ruht im Stall' : STUFEN[stufe(x.futter)], () => zeigeTier(x, hof, nochmal)) : platz(zeichnung(umriss(t.art)), 'Noch geheim', t.herz ? 'Selten' : '');
@@ -44,12 +45,12 @@ export async function zeigeAlbum(seite, gilt) {
       el('p', { textContent: fehlt.length ? `${rest ? `Und ${rest} weitere warten noch. ` : ''}Jede fertige Einkaufsliste mit mindestens 3 Einträgen bringt ein neues Foto.` : 'Du hast alle Tierfotos gesammelt.' })));
   seite.scrollTop = 0;
   const neue = da.filter(f => hof.fotos.get(f.id).neu).map(f => 'foto:' + f.id);
-  if (neue.length) merkeGesehen(neue).catch(() => {});
+  if (neue.length && !partner()) merkeGesehen(neue).catch(() => {});
 }
 
 function zeigeFoto(f, satz, danach) {
   const titel = f.name, d = blatt(titel, el('div', { className: 'felder' }, el('div', { className: 'albumbild' }, tierbild(f)),
-    el('p', { textContent: `Seit ${datum(satz.seit)} in deinem Album` }),
+    el('p', { textContent: `Seit ${datum(satz.seit)} in ${partner() ? 'ihrem' : 'deinem'} Album` }),
     namensfeld(f.id, f.standard, neu => { d.querySelector('h2').textContent = neu; }),
     el('button', { className: 'knopf', textContent: 'Als Bild über der Liste', onclick: async () => {
       try { await setze('kopfbildFest', f.id); await setze('kopfbild', 'fest'); } catch { return hinweis(NICHT_GESPEICHERT); }
@@ -73,7 +74,7 @@ function wohnung(t, hof) {
 export function zeigeTier(t, hof, danach) {
   const s = stufe(t.futter);
   const d = blatt(t.name, el('div', { className: 'felder' }, el('div', { className: 'albumbild zeichnung', html: tier(t.art, t.fell, { herz: t.herz }) }),
-    el('p', { textContent: [t.seit && `Seit ${datum(t.seit)} auf deinem Hof`, wert('hofFuettern') && (s === 2 ? 'ausgewachsen' : `${STUFEN[s]}, noch ${JE_STUFE - t.futter % JE_STUFE} Heu bis „${STUFEN[s + 1]}“`)].filter(Boolean).join(' · ') }),
+    el('p', { textContent: [t.seit && `Seit ${datum(t.seit)} auf ${partner() ? 'ihrem' : 'deinem'} Hof`, wert('hofFuettern') && (s === 2 ? 'ausgewachsen' : `${STUFEN[s]}, noch ${JE_STUFE - t.futter % JE_STUFE} Heu bis „${STUFEN[s + 1]}“`)].filter(Boolean).join(' · ') }),
     namensfeld(t.id, t.standard, neu => { d.querySelector('h2').textContent = neu; }),
-    wohnung(t, hof)), danach);
+    !partner() && wohnung(t, hof)), danach);
 }

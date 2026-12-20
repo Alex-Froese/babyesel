@@ -54,6 +54,7 @@ const STANDARD = {
   erfuellteOffen: [true, 'geraet'],
   belohnung: [true, 'geraet'],
   belohnt: [[], 'geraet'], // Einträge, für die es schon eine Belohnung gab
+  verbindung: [null, 'geraet'], // { adresse, raum, schluessel, rolle: 'haupt' oder 'partner', seit }, siehe verbinden.js
 };
 export const FARBEN = {
   rose: { name: 'Rosé', punkt: '#E8879B', grund: '#FFF6F7' },
@@ -69,6 +70,10 @@ export async function ladeEinstellungen() {
   wendeAn();
 }
 export const wert = k => werte[k];
+// Das Partner-Handy schreibt Briefchen und sieht den Hof nur an. Ohne Verbindung ist jedes Handy ein Haupthandy
+export const partner = () => werte.verbindung?.rolle === 'partner';
+// Ein Wert vom anderen Handy, er liegt schon im Speicher
+export function uebernimm(k, value) { werte[k] = value; }
 // Zeigt einen Wert sofort, ohne ihn zu speichern (Regler in Bewegung)
 export function probiere(k, value) { werte[k] = value; wendeAn(); }
 export async function setze(k, value) {

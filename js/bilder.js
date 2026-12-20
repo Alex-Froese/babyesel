@@ -26,8 +26,9 @@ export async function verkleinere(datei, kante = 132) {
 export function fotoBild(id, art, alt = '') {
   const img = el('img', { alt, decoding: 'async' });
   hole('images', id).then(s => {
-    if (!s?.[art]) { img.dispatchEvent(new Event('error')); return; }
-    const url = URL.createObjectURL(s[art]);
+    const b = s?.[art] ?? s?.klein; // das große Foto vom anderen Handy kommt manchmal erst etwas später
+    if (!b) { img.dispatchEvent(new Event('error')); return; }
+    const url = URL.createObjectURL(b);
     img.onload = img.onerror = () => URL.revokeObjectURL(url);
     img.src = url;
   }).catch(() => {});
@@ -44,7 +45,8 @@ export function zeigeGross(bild, titel, quelle, knopf) {
 }
 
 // Entfernt Fotos, die seit einem Tag zu keinem Eintrag, keinem Wunsch und nicht mehr zu den eigenen Bildern gehören, dazu Einträge und Wünsche, die vor über 60 Tagen gelöscht wurden.
-// So bleibt der Start auch nach Jahren schnell. Für den Sync (P9) prüfen, ob 60 Tage reichen.
+// So bleibt der Start auch nach Jahren schnell. Das Postfach merkt sich Gelöschtes weiter, deshalb taucht nach 60 Tagen nichts wieder auf.
+// Das Feld da ist der Tag, an dem ein Foto vom anderen Handy ankam: sein Eintrag kann noch unterwegs sein.
 export async function raeumeAuf(jetzt = Date.now()) {
   const TAG = 864e5, weg = e => e.deletedAt && e.deletedAt < jetzt - 6e4; // ganz frisch Gelöschtes lässt sich noch zurückholen
   await transaktion(['items', 'wishes', 'images', 'settings'], 'readwrite', tx => {
@@ -60,7 +62,7 @@ export async function raeumeAuf(jetzt = Date.now()) {
         const c = ev.target.result;
         if (!c) return;
         const b = c.value;
-        if ((b.zweck !== 'eigen' || !frisch) && !b.deletedAt && !gebraucht.has(b.id) && b.updatedAt < jetzt - TAG) c.update({ ...b, blob: null, klein: null, deletedAt: jetzt, updatedAt: jetzt });
+        if ((b.zweck !== 'eigen' || !frisch) && !b.deletedAt && !gebraucht.has(b.id) && Math.max(b.updatedAt, b.da ?? 0) < jetzt - TAG) c.update({ ...b, blob: null, klein: null, deletedAt: jetzt, updatedAt: jetzt });
         c.continue();
       };
     };

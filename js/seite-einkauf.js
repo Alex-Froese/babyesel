@@ -1,7 +1,7 @@
 // Einkauf: hinzufügen mit Vorschlägen, nach Kategorien sortiert, abhaken, wischen, rückgängig
 import { alle, speichere, speichereMehrere, beiAenderung, neueId } from './db.js';
 import { el, ICON, hinweis } from './ui.js';
-import { ruhig, wert, setze } from './einstellungen.js';
+import { partner, ruhig, wert, setze } from './einstellungen.js';
 import { portrait } from './tiere.js';
 import { baueKopfbild } from './kopfbild.js';
 import { istKategorie, normal, ordneZu, schlageVor, sortiert, zerlege } from './kategorien.js';
@@ -37,7 +37,7 @@ async function loesche(ids) {
 
 export function zeigeEinkauf(seite, fuss, kopf) {
   let eintraege = [], ordnung = sortiert([]), woerter = [], gelernt = new Map();
-  let lauf = 0, uhr = 0, lohnUhr = 0, lohne = null, ruheBis = 0, wischt = false, springeZu = null, letzter = null, ersterLauf = true;
+  let lauf = 0, uhr = 0, lohnUhr = 0, lohne = null, ruheBis = 0, wischt = false, springeZu = null, letzter = null, ersterLauf = true, fertigPruefen = false;
   const zeilen = new Map(), gruppen = new Map();
 
   const balken = el('i'), zahl = el('span'), liste = el('div');
@@ -98,7 +98,7 @@ export function zeigeEinkauf(seite, fuss, kopf) {
     lauf++;
     planeLaden();
     pruefeFertig();
-    const zaehlen = e.erledigt && !e.gezaehlt, n = normal(e.text), heu = e.erledigt && !e.heuErhalten && wert('tierfreunde');
+    const zaehlen = e.erledigt && !e.gezaehlt, n = normal(e.text), heu = e.erledigt && !e.heuErhalten && wert('tierfreunde') && !partner(); // hakt er etwas ab, bekommt ihr Hof das Heu (sync.js)
     e.gezaehlt ||= zaehlen;
     e.heuErhalten ||= heu; // jeder Eintrag bringt nur einmal Heu
     try {
@@ -114,9 +114,11 @@ export function zeigeEinkauf(seite, fuss, kopf) {
   }
 
   // Belohnung, wenn alles im Korb liegt. Mindestens 3 Einträge müssen seit der letzten dazugekommen sein.
+  // Am Partner-Handy gibt es keine, dafür wartet sie auf ihrem, sobald sie die App öffnet
   function pruefeFertig(warte = 800) {
     clearTimeout(lohnUhr);
     lohne = null;
+    if (partner()) return;
     const alleDa = () => eintraege.length && eintraege.every(e => e.erledigt), schon = new Set(wert('belohnt'));
     if (!wert('belohnung') && !wert('tierfreunde') || !alleDa() || eintraege.filter(e => !schon.has(e.id)).length < 3) return;
     const modul = import('./belohnung.js'), hof = wert('tierfreunde') ? import('./hof.js') : null;
@@ -297,6 +299,7 @@ export function zeigeEinkauf(seite, fuss, kopf) {
     gelernt = new Map(kats.filter(k => k.art === 'wort' && istKategorie(k.kategorie)).map(k => [k.id.slice(5), k.kategorie]));
     male();
     if (document.activeElement === feld) maleVorschlaege();
+    if (fertigPruefen) { fertigPruefen = false; pruefeFertig(1500); }
   }
   function planeLaden(mindestens = 0) {
     clearTimeout(uhr);
@@ -305,6 +308,10 @@ export function zeigeEinkauf(seite, fuss, kopf) {
   }
   const hole = () => lade().catch(f => { console.error(f); hinweis('Die Liste ließ sich gerade nicht laden. Schließ die App und öffne sie neu.', null, 6000); });
   hole();
-  const abmelden = beiAenderung(store => { if (store === 'items' || store === 'categories') planeLaden(); });
+  const abmelden = beiAenderung((store, fremd) => {
+    if (store !== 'items' && store !== 'categories') return;
+    if (fremd && store === 'items') fertigPruefen = true;
+    planeLaden();
+  });
   return () => { abmelden(); kopfbild.raeumeAuf(); clearTimeout(uhr); clearTimeout(lohnUhr); lohne?.(true); lauf++; };
 }
