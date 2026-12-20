@@ -11,7 +11,7 @@ const NICHT_GESPEICHERT = 'Das konnte ich nicht speichern. Bitte noch einmal ver
 // Leichtes Tippgefühl. Auf dem iPhone geht das nur über den Umweg eines unsichtbaren Schalters, sonst passiert einfach nichts.
 function haptik() {
   if (!wert('haptik')) return;
-  if (navigator.vibrate) { navigator.vibrate(10); return; }
+  if (navigator.vibrate) { navigator.vibrate(12); return; }
   const l = el('label', { ariaHidden: 'true' }, el('input', { type: 'checkbox', switch: true }));
   l.style.display = 'none';
   document.head.append(l);
@@ -37,7 +37,7 @@ async function loesche(ids) {
 
 export function zeigeEinkauf(seite, fuss, kopf) {
   let eintraege = [], ordnung = sortiert([]), woerter = [], gelernt = new Map();
-  let lauf = 0, uhr = 0, lohnUhr = 0, ruheBis = 0, wischt = false, springeZu = null, letzter = null, ersterLauf = true;
+  let lauf = 0, uhr = 0, lohnUhr = 0, lohne = null, ruheBis = 0, wischt = false, springeZu = null, letzter = null, ersterLauf = true;
   const zeilen = new Map(), gruppen = new Map();
 
   const balken = el('i'), zahl = el('span'), liste = el('div');
@@ -114,25 +114,36 @@ export function zeigeEinkauf(seite, fuss, kopf) {
   }
 
   // Belohnung, wenn alles im Korb liegt. Mindestens 3 Einträge müssen seit der letzten dazugekommen sein.
-  function pruefeFertig() {
+  function pruefeFertig(warte = 800) {
     clearTimeout(lohnUhr);
+    lohne = null;
     const alleDa = () => eintraege.length && eintraege.every(e => e.erledigt), schon = new Set(wert('belohnt'));
     if (!wert('belohnung') && !wert('tierfreunde') || !alleDa() || eintraege.filter(e => !schon.has(e.id)).length < 3) return;
     const modul = import('./belohnung.js'), hof = wert('tierfreunde') ? import('./hof.js') : null;
     modul.catch(() => {});
     hof?.catch(() => {});
-    lohnUhr = setTimeout(async () => {
-      if (!alleDa()) return;
+    // Wechselt sie vorher den Tab, gibt es die Belohnung trotzdem, dann nur als kleinen Hinweis
+    lohne = async unterwegs => {
+      lohne = null;
+      if (!alleDa() || feld.value) return;
       const ids = eintraege.map(e => e.id);
       setze('belohnt', ids).catch(() => {});
       const geschenk = await hof?.then(h => h.feiere()).catch(() => null);
-      if (!wert('belohnung')) {
+      if (unterwegs || !wert('belohnung')) {
         if (geschenk) hinweis(geschenk.tier ? `${geschenk.tier.name} zieht auf deinen Hof` : geschenk.foto ? `${geschenk.foto.name} ist neu im Album` :'Die Tiere freuen sich', { text: 'Ansehen', tu: () => dispatchEvent(new CustomEvent('gehe', { detail: 'hof' })) }, 6000);
         return;
       }
       document.activeElement?.blur();
       try { if (await (await modul).belohne(ids.length, geschenk)) loesche(eintraege.filter(e => e.erledigt).map(e => e.id)); } catch (f) { console.warn('Belohnung ausgefallen', f); }
-    }, 800);
+    };
+    const los = () => { if (document.querySelector('dialog[open]')) lohnUhr = setTimeout(los, 1500); else lohne?.(); };
+    lohnUhr = setTimeout(los, warte);
+  }
+  // Gab es das Letzte nicht und sie wischt es weg, ist die Liste auch fertig. Vorher bleibt Zeit für „Rückgängig“.
+  async function wirfWeg(id) {
+    const war = eintraege.find(e => e.id === id), gut = await loesche([id]);
+    if (gut && war && !war.erledigt) { await lade(); pruefeFertig(5200); }
+    return gut;
   }
 
   // ---------- Wischen: nach rechts abhaken, nach links löschen ----------
@@ -160,7 +171,7 @@ export function zeigeEinkauf(seite, fuss, kopf) {
       const dx = ev.clientX - start.x, flott = Math.abs(dx) > 40 && Math.abs(dx) / Math.max(1, ev.timeStamp - start.t) > .5, gilt = flott || Math.abs(dx) > 84;
       sperreBis = ev.timeStamp + 300;
       schluss();
-      if (gilt && dx < 0) { setze(-huelle.offsetWidth, true); haptik(); if (!await loesche([id])) setze(0, true); } else { setze(0, true); const e = eintraege.find(x => x.id === id); if (gilt && e) hakeAb(e); }
+      if (gilt && dx < 0) { setze(-huelle.offsetWidth, true); haptik(); if (!await wirfWeg(id)) setze(0, true); } else { setze(0, true); const e = eintraege.find(x => x.id === id); if (gilt && e) hakeAb(e); }
     });
     // Ein Wischen ist kein Tippen
     vorn.addEventListener('click', ev => { if (ev.timeStamp < sperreBis) { ev.stopPropagation(); ev.preventDefault(); } }, true);
@@ -192,7 +203,7 @@ export function zeigeEinkauf(seite, fuss, kopf) {
     if (!e) return;
     try {
       const { bearbeite } = await import('./eintrag.js');
-      bearbeite({ ...e, kategorie: kategorieVon(e) }, { kategorien: ordnung, gelernt, loesche: id => loesche([id]) });
+      bearbeite({ ...e, kategorie: kategorieVon(e) }, { kategorien: ordnung, gelernt, loesche: wirfWeg });
     } catch { hinweis('Das ließ sich gerade nicht öffnen.'); }
   }
 
@@ -290,9 +301,10 @@ export function zeigeEinkauf(seite, fuss, kopf) {
   function planeLaden(mindestens = 0) {
     clearTimeout(uhr);
     const warte = Math.max(mindestens, ruheBis - Date.now());
-    if (warte > 0) uhr = setTimeout(lade, warte); else lade();
+    if (warte > 0) uhr = setTimeout(hole, warte); else hole();
   }
-  lade();
+  const hole = () => lade().catch(f => { console.error(f); hinweis('Die Liste ließ sich gerade nicht laden. Schließ die App und öffne sie neu.', null, 6000); });
+  hole();
   const abmelden = beiAenderung(store => { if (store === 'items' || store === 'categories') planeLaden(); });
-  return () => { abmelden(); kopfbild.raeumeAuf(); clearTimeout(uhr); clearTimeout(lohnUhr); lauf++; };
+  return () => { abmelden(); kopfbild.raeumeAuf(); clearTimeout(uhr); clearTimeout(lohnUhr); lohne?.(true); lauf++; };
 }

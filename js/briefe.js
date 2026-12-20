@@ -4,6 +4,7 @@ import { blatt, el, frage, hinweis } from './ui.js';
 import { portrait } from './tiere.js';
 import { alle, speichereMehrere } from './db.js';
 import { liesBrief, versiegle } from './hof.js';
+import { DATEIARTEN, speichereDatei } from './dateien.js';
 
 const KENNUNG = 'babyesel-briefchen', LAENGSTENS = 300;
 const NICHT_GESPEICHERT = 'Das konnte ich nicht speichern. Bitte noch einmal versuchen.';
@@ -25,13 +26,13 @@ export function oeffnePost(briefe, neu, danach) {
 
 // In den Einstellungen: schreiben, weitergeben, annehmen
 const zeilen = t => t.split('\n').map(z => z.trim()).filter(Boolean).map(z => z.slice(0, LAENGSTENS));
-const verpacke = texte => btoa(String.fromCharCode(...new TextEncoder().encode(JSON.stringify(texte))));
+const verpacke = texte => btoa(Array.from(new TextEncoder().encode(JSON.stringify(texte)), b => String.fromCharCode(b)).join(''));
 const packeAus = s => JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(s), z => z.charCodeAt(0))));
 
 export function schreibe() {
   const feld = el('textarea', { rows: 5, id: 'briefchen', placeholder: 'Schön, dass es dich gibt.', oninput: zaehle }), stand = el('p', { role: 'status' });
   const siegel = el('button', { className: 'knopf haupt', textContent: 'Hier versiegeln', onclick: sichere }), datei = el('button', { className: 'knopf', textContent: 'Als Datei weitergeben', onclick: teile });
-  const wahl = el('input', { type: 'file', accept: '.json,application/json', hidden: true, id: 'briefchen-datei', onchange: () => { const d = wahl.files[0]; wahl.value = ''; if (d) nimmAn(d); } });
+  const wahl = el('input', { type: 'file', accept: DATEIARTEN, hidden: true, id: 'briefchen-datei', onchange: () => { const d = wahl.files[0]; wahl.value = ''; if (d) nimmAn(d); } });
   const weg = el('button', { className: 'knopf leicht rotschrift', textContent: 'Versiegelte entfernen', onclick: entferne });
   const wartende = async () => (await alle('album')).filter(b => b.art === 'brief' && !b.gelesen);
   async function male() {
@@ -48,21 +49,26 @@ export function schreibe() {
     hinweis(t.length === 1 ? 'Briefchen versiegelt' : `${t.length} Briefchen versiegelt`);
     male();
   }
+  // Als .txt, weil Android beim Teilen keine .json-Dateien annimmt
   async function teile() {
-    const f = new File([JSON.stringify({ kennung: KENNUNG, siegel: verpacke(zeilen(feld.value)) })], 'Briefchen.json', { type: 'application/json' });
+    const f = new File([JSON.stringify({ kennung: KENNUNG, siegel: verpacke(zeilen(feld.value)) })], 'Briefchen.txt', { type: 'text/plain' });
     if (navigator.canShare?.({ files: [f] })) {
       try { await navigator.share({ files: [f] }); hinweis('Auf dem anderen Gerät „Datei annehmen“ wählen', null, 5000); } catch (x) { if (x.name !== 'AbortError') hinweis('Das Teilen hat nicht geklappt. Bitte noch einmal versuchen.'); }
       return;
     }
-    const a = el('a', { href: URL.createObjectURL(f), download: f.name });
-    a.click();
-    setTimeout(() => URL.revokeObjectURL(a.href), 60000);
+    speichereDatei(f);
     hinweis('Datei gespeichert. Auf dem anderen Gerät „Datei annehmen“ wählen.', null, 5000);
   }
   async function nimmAn(d) {
     let texte;
     try { const x = JSON.parse(await d.text()); texte = x.kennung === KENNUNG && packeAus(x.siegel); if (!Array.isArray(texte) || !texte.length || texte.some(t => typeof t !== 'string')) throw 0; } catch { return hinweis('Das ist keine Datei mit Briefchen.'); }
-    try { await versiegle(texte.map(t => t.slice(0, LAENGSTENS))); } catch { return hinweis(NICHT_GESPEICHERT); }
+    try {
+      // Dieselbe Datei ein zweites Mal bringt nichts doppelt
+      const da = new Set((await alle('album')).filter(b => b.art === 'brief').map(b => b.text));
+      texte = [...new Set(texte.map(t => t.slice(0, LAENGSTENS)))].filter(t => !da.has(t));
+      if (!texte.length) return hinweis('Diese Briefchen sind schon da.');
+      await versiegle(texte);
+    } catch { return hinweis(NICHT_GESPEICHERT); }
     hinweis(texte.length === 1 ? 'Ein Briefchen angenommen' : `${texte.length} Briefchen angenommen`);
     male();
   }

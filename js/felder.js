@@ -1,5 +1,5 @@
 // Gemeinsame Bausteine für Einträge, Wünsche und Tresor: Preis, Link, Foto und die Karte
-import { el, ICON, hinweis } from './ui.js';
+import { el, ICON, IOS, hinweis } from './ui.js';
 
 // ---------- Preise, gespeichert in Cent ----------
 const geld = stellen => new Intl.NumberFormat('de-DE', { style: 'currency', currency: 'EUR', minimumFractionDigits: stellen, maximumFractionDigits: stellen });
@@ -42,12 +42,12 @@ export function preisfeld(titel, alt) {
 export function linkfeld(alt) {
   const meldung = el('small', { role: 'status' }), pruefe = () => { meldung.textContent = liesLink(f.value) === null ? 'Das sieht nicht nach einem Link aus.' : ''; };
   const f = textfeld(alt, { inputMode: 'url', autocapitalize: 'none', spellcheck: false, maxLength: 2000, placeholder: 'Link zum Shop', ariaLabel: 'Link', onchange: pruefe });
-  // Die Zwischenablage darf nur nach einem Tipp gelesen werden, das iPhone fragt dann kurz nach
+  // Die Zwischenablage darf nur nach einem Tipp gelesen werden, das Handy fragt dann kurz nach
   const ein = navigator.clipboard?.readText && el('button', { type: 'button', className: 'knopf', textContent: 'Einfügen', onclick: async () => {
     try {
       const l = liesLink(await navigator.clipboard.readText());
       if (l) { f.value = l; pruefe(); } else meldung.textContent = 'In der Zwischenablage ist kein Link.';
-    } catch { meldung.textContent = 'Halte das Feld gedrückt und wähle „Einsetzen“.'; }
+    } catch { meldung.textContent = `Halte das Feld gedrückt und wähle „${IOS ? 'Einsetzen' : 'Einfügen'}“.`; }
   } });
   return { teil: gruppenfeld('Link', el('div', { className: 'mitknopf' }, f, ein), meldung), lies: () => liesLink(f.value) ?? alt };
 }

@@ -1,6 +1,7 @@
 // Album: Tiere vom Hof und gesammelte Tierfotos. Was noch fehlt, ist ein zarter Umriss.
 import { blatt, el, hinweis, ICON } from './ui.js';
 import { setze, wert } from './einstellungen.js';
+import { zurueck } from './zurueck.js';
 import { portrait, tier, umriss } from './tiere.js';
 import { FOTOS, GRUPPEN, tierbild } from './fotos.js';
 import { aendereTier, benenne, HOECHSTENS, JE_STUFE, ladeHof, merkeGesehen, ORTE, stufe, STUFEN, TIERE } from './hof.js';
@@ -17,8 +18,10 @@ const namensfeld = (id, standard, danach) => {
   return el('label', { className: 'feld' }, el('span', { textContent: 'Name' }), f);
 };
 
-export async function zeigeAlbum(seite, zurueck) {
+// gilt: sagt, ob sie noch im Album ist. Wer schnell weitertippt, soll nicht zurückgeholt werden
+export async function zeigeAlbum(seite, gilt) {
   const hof = await ladeHof();
+  if (!gilt()) return;
   const gibt = FOTOS.filter(f => hof.fotos.has(f.id) || wert(GRUPPEN[f.gruppe].schalter)), da = gibt.filter(f => hof.fotos.has(f.id)).sort((a, b) => hof.fotos.get(b.id).seit - hof.fotos.get(a.id).seit), fehlt = gibt.filter(f => !hof.fotos.has(f.id));
   // Als Umriss kommen nur die nächsten paar, reihum aus jeder Gruppe, sonst wird die Seite eintönig
   const reihe = {}, umrisse = fehlt.map(f => [reihe[f.gruppe] = (reihe[f.gruppe] ?? 0) + 1, f]).sort((a, b) => a[0] - b[0]).slice(0, 9 - da.length % 3).map(x => x[1]), rest = fehlt.length - umrisse.length;
@@ -26,9 +29,9 @@ export async function zeigeAlbum(seite, zurueck) {
   balken.style.transform = `scaleX(${gibt.length ? da.length / gibt.length : 0})`;
   const platz = (kind, titel, klein, tu, neu) => el(tu ? 'button' : 'div', { className: 'platz' + (tu ? '' : ' fehlt') + (neu ? ' neu2' : ''), ...(tu ? { onclick: tu } : {}) }, el('span', { className: 'rundbild' }, kind), el('b', { textContent: titel }), klein && el('small', { textContent: klein }));
   const zeichnung = html => el('i', { html });
-  const nochmal = () => { if (kopf.isConnected) { const hoehe = seite.scrollTop; zeigeAlbum(seite, zurueck).then(() => { seite.scrollTop = hoehe; }); } };
+  const nochmal = () => { if (kopf.isConnected) { const hoehe = seite.scrollTop; zeigeAlbum(seite, gilt).then(() => { seite.scrollTop = hoehe; }); } };
   const n = hof.naechstes ? hof.naechstes.ab - hof.einkaeufe : 0;
-  const kopf = el('header', { className: 'kopf' }, el('button', { className: 'rund', ariaLabel: 'Zurück zum Hof', html: ICON.zurueck, onclick: zurueck }), el('h1', { textContent: 'Album' }));
+  const kopf = el('header', { className: 'kopf' }, el('button', { className: 'rund', ariaLabel: 'Zurück zum Hof', html: ICON.zurueck, onclick: () => zurueck() }), el('h1', { textContent: 'Album' }));
   seite.replaceChildren(kopf,
     el('section', { className: 'gruppe' }, el('h2', { textContent: 'Auf deinem Hof' }),
       el('div', { className: 'karte sammlung' }, TIERE.map(t => {

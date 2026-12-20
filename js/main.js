@@ -1,6 +1,7 @@
 // Start der App: Einstellungen laden, Tabs aufbauen, Offline-Betrieb anmelden
-import { ladeEinstellungen, setze, wert } from './einstellungen.js';
+import { ladeEinstellungen, ruhig, setze, wert } from './einstellungen.js';
 import { el, ICON, hinweis } from './ui.js';
+import { beginne, ebene, zurueck } from './zurueck.js';
 import { zeigeEinkauf } from './seite-einkauf.js';
 import { pruefeInstallation } from './installieren.js';
 
@@ -23,7 +24,7 @@ const BEREICHE = {
   wuensche: { name: 'Wünsche', zeige: spaet(MODULE.wuensche, m => m.zeigeWuensche(seite, fuss, kopf)) },
   hof: { name: 'Hof', zeige: spaet(MODULE.hof, m => m.zeigeHof(seite, fuss)) },
   tresor: { name: 'Tresor', zeige: spaet(MODULE.tresor, m => m.zeigeTresor(seite, fuss, kopf)) },
-  einstellungen: { zeige: spaet(MODULE.einstellungen, (m, extra) => m.zeigeEinstellungen(seite, fuss, () => gehe(vorher), maleTabs, extra)) },
+  einstellungen: { zeige: spaet(MODULE.einstellungen, (m, extra) => m.zeigeEinstellungen(seite, fuss, maleTabs, extra)) },
 };
 
 let offen = null, vorher = 'einkauf', aufraeumen = null;
@@ -31,16 +32,25 @@ function gehe(ziel, extra) {
   if (offen && offen !== 'einstellungen') vorher = offen;
   aufraeumen?.();
   offen = ziel;
+  // Zurück führt aus den Einstellungen dorthin, wo sie war, sonst immer zum Einkauf
+  const heim = () => gehe('einkauf');
+  beginne(ziel === 'einkauf' ? [] : ziel === 'einstellungen' && vorher !== 'einkauf' ? [heim, () => gehe(vorher)] : [heim]);
   seite.scrollTop = 0;
   aufraeumen = BEREICHE[ziel].zeige(extra) ?? null;
   maleTabs();
+}
+// Noch ein Tipp auf den offenen Tab führt wie gewohnt nach oben, im Album zurück zum Hof
+function tippeTab(t) {
+  if (t !== offen) gehe(t);
+  else if (ebene() > 1) zurueck();
+  else seite.scrollTo({ top: 0, behavior: ruhig() ? 'auto' : 'smooth' });
 }
 function maleTabs() {
   const sichtbar = ['einkauf', 'wuensche', 'hof', 'tresor'].filter(t => t !== 'hof' || wert('tierfreunde'));
   if (!sichtbar.includes(vorher)) vorher = 'einkauf';
   // Ein langer Tresor-Name passt nicht unter das Symbol, dann steht dort einfach Tresor
   const name = t => t === 'tresor' && wert('tresorName').length <= 10 ? wert('tresorName') : BEREICHE[t].name;
-  tabs.replaceChildren(...sichtbar.map(t => el('button', { 'data-tab': t, className: t === 'hof' && t !== offen && wert('hofNeu') ? 'neu2' : '', html: ICON[t === 'tresor' ? wert('tresorSymbol') : t], onclick: () => gehe(t), ...(t === offen ? { 'aria-current': 'page' } : {}) }, name(t))));
+  tabs.replaceChildren(...sichtbar.map(t => el('button', { 'data-tab': t, className: t === 'hof' && t !== offen && wert('hofNeu') ? 'neu2' : '', html: ICON[t === 'tresor' ? wert('tresorSymbol') : t], onclick: () => tippeTab(t), ...(t === offen ? { 'aria-current': 'page' } : {}) }, name(t))));
 }
 
 addEventListener('tabs-neu', maleTabs);
@@ -90,7 +100,7 @@ try {
   navigator.storage?.persist?.().catch(() => {});
 } catch (f) {
   console.error(f);
-  seite.replaceChildren(el('div', { className: 'leer mitte' }, el('h2', { textContent: 'Der Speicher lässt sich nicht öffnen' }), el('p', { textContent: 'Schließ die App ganz und öffne sie neu. Im privaten Modus von Safari funktioniert sie nicht.' }), el('button', { className: 'knopf haupt', textContent: 'Neu versuchen', onclick: () => location.reload() })));
+  seite.replaceChildren(el('div', { className: 'leer mitte' }, el('h2', { textContent: 'Der Speicher lässt sich nicht öffnen' }), el('p', { textContent: 'Schließ die App ganz und öffne sie neu. In einem privaten Fenster funktioniert sie nicht.' }), el('button', { className: 'knopf haupt', textContent: 'Neu versuchen', onclick: () => location.reload() })));
 }
 meldeOfflineAn();
 // Die übrigen Bereiche vorwärmen, damit auch der erste Tipp sofort reagiert

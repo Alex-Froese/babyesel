@@ -3,6 +3,8 @@ import { el, ICON, hinweis, frage } from './ui.js';
 import { wert, setze } from './einstellungen.js';
 import { erstelleSicherung, liesSicherung, spieleEin } from './sicherung.js';
 import { leereAlles } from './db.js';
+import { tiefer, zurueck } from './zurueck.js';
+import { DATEIARTEN, speichereDatei } from './dateien.js';
 import { zeigeAnleitung, istInstalliert } from './installieren.js';
 import { finde, GRUPPEN, tierbild } from './fotos.js';
 import { baueAussehen } from './aussehen.js';
@@ -31,9 +33,7 @@ async function sichern() {
         if (teilbar) {
           navigator.share({ files: [datei] }).then(merke).then(() => hinweis('Gesichert')).catch(f => { if (f.name !== 'AbortError') hinweis('Das Teilen hat nicht geklappt. Bitte noch einmal versuchen.'); });
         } else {
-          const a = el('a', { href: URL.createObjectURL(datei), download: datei.name });
-          a.click();
-          setTimeout(() => URL.revokeObjectURL(a.href), 60000);
+          speichereDatei(datei);
           merke();
           hinweis('Sicherung gespeichert');
         }
@@ -70,7 +70,7 @@ const einkauf = () => [
     taste('Kategorien', 'Umbenennen und so sortieren, wie du durch deinen Laden gehst', lade(() => import('./reihenfolge.js'), r => r.zeigeReihenfolge())),
   ]),
   gruppe('An jedem Eintrag', [schalter('Mengen', 'Zum Beispiel „2×“ oder „500 g“', 'mengen'), schalter('Notizen', null, 'notizen'), schalter('Fotos', 'Zum Beispiel von genau diesem Shampoo', 'fotos')]),
-  gruppe('Beim Abhaken', [schalter('Belohnung', 'Ein Tierfoto, wenn alles abgehakt ist', 'belohnung'), schalter('Leichtes Tippgefühl', 'Wenn dein iPhone das kann', 'haptik')]),
+  gruppe('Beim Abhaken', [schalter('Belohnung', 'Ein Tierfoto, wenn alles abgehakt ist', 'belohnung'), schalter('Leichtes Tippgefühl', 'Wenn dein Handy das kann', 'haptik')]),
 ];
 const wuensche = () => [
   gruppe(null, [
@@ -127,14 +127,14 @@ const tierfreunde = (tabsNeu, neu) => [
   ] : [],
 ];
 const app = () => [
-  gruppe(null, [eingabe('appName', 'Name der App', 'Babyesel Shopping'), !istInstalliert() && taste('Auf den Home-Bildschirm holen', 'Anleitung in drei Schritten', zeigeAnleitung)], 'Der Name unter dem Icon bleibt so, wie er beim Installieren war.'),
+  gruppe(null, [eingabe('appName', 'Name der App', 'Babyesel Shopping'), !istInstalliert() && taste('App installieren', 'Holt den Babyesel auf deinen Bildschirm', zeigeAnleitung)], 'Der Name unter dem Icon bleibt so, wie er beim Installieren war.'),
   gruppe('Gemeinsame Liste', [el('div', { className: 'zeile', 'aria-disabled': 'true' }, beschriftet('Zusammen einkaufen', 'Kommt bald'), el('input', { type: 'checkbox', className: 'schalter', disabled: true, ariaLabel: 'Gemeinsame Liste, kommt bald' }))], 'Dann seht ihr beide Einkauf und Wünsche und tragt gemeinsam ein. Der Tresor bleibt nur bei dir.'),
 ];
 const daten = () => {
-  const datei = el('input', { type: 'file', accept: '.json,application/json', hidden: true, id: 'sicherung-datei', onchange: () => { const d = datei.files[0]; datei.value = ''; if (d) zurueckholen(d); } }), letzte = wert('letzteSicherung');
+  const datei = el('input', { type: 'file', accept: DATEIARTEN, hidden: true, id: 'sicherung-datei', onchange: () => { const d = datei.files[0]; datei.value = ''; if (d) zurueckholen(d); } }), letzte = wert('letzteSicherung');
   return [
     gruppe('Sicherung', [taste('Sicherung speichern', letzte ? 'Zuletzt am ' + datum(letzte) : 'Noch keine Sicherung', sichern), taste('Sicherung einspielen', null, () => datei.click()), schalter('Daran erinnern', 'Höchstens einmal im Monat', 'sicherungErinnern')], 'In der Datei steckt alles, auch deine Bilder. Der Tresor bleibt darin verschlüsselt.'),
-    gruppe(null, [taste('Alles löschen', null, allesLoeschen, 'gefahr')], 'Alles bleibt auf deinem iPhone. Nichts wird ins Internet geschickt.'), datei,
+    gruppe(null, [taste('Alles löschen', null, allesLoeschen, 'gefahr')], 'Alles bleibt auf diesem Gerät. Nichts wird ins Internet geschickt.'), datei,
   ];
 };
 // Name, Symbol aus ICON, was darin steckt, Inhalt
@@ -149,20 +149,21 @@ const BEREICHE = {
 };
 
 // start: öffnet gleich einen Bereich, zum Beispiel „daten“ aus der Erinnerung ans Sichern
-export function zeigeEinstellungen(seite, fuss, zurueck, tabsNeu, start) {
+export function zeigeEinstellungen(seite, fuss, tabsNeu, start) {
   let hoehe = 0;
   fuss.replaceChildren();
-  const kopf = (titel, wohin, tu) => el('header', { className: 'kopf' }, el('button', { className: 'rund', ariaLabel: wohin, html: ICON.zurueck, onclick: tu }), el('h1', { textContent: titel }));
+  const kopf = (titel, wohin) => el('header', { className: 'kopf' }, el('button', { className: 'rund', ariaLabel: wohin, html: ICON.zurueck, onclick: () => zurueck() }), el('h1', { textContent: titel }));
   function uebersicht(zuletzt) {
-    seite.replaceChildren(kopf('Einstellungen', 'Zurück', zurueck),
-      gruppe('Aussehen', [...baueAussehen(), schalter('Dunkel wie das iPhone', 'Wechselt zu Mitternacht, wenn dein iPhone dunkel ist', 'dunkelWieIphone')]),
+    seite.replaceChildren(kopf('Einstellungen', 'Zurück'),
+      gruppe('Aussehen', [...baueAussehen(), schalter('Dunkel wie das Handy', 'Wechselt zu Mitternacht, wenn dein Handy dunkel ist', 'dunkelWieIphone')]),
       gruppe(null, Object.entries(BEREICHE).map(([k, [name, symbol, text]]) => el('button', { className: 'zeile', id: 'bereich-' + k, onclick: () => bereich(k) }, el('i', { className: 'zeichen', html: ICON[symbol] }), beschriftet(name, text), el('i', { className: 'pfeil', html: ICON.vor })))));
     seite.scrollTop = hoehe;
     if (zuletzt) document.querySelector('#bereich-' + zuletzt).focus({ preventScroll: true });
   }
   function bereich(k) {
     hoehe = seite.scrollTop;
-    const [name, , , baue] = BEREICHE[k], oben = kopf(name, 'Zurück zu den Einstellungen', () => uebersicht(k));
+    tiefer(() => uebersicht(k));
+    const [name, , , baue] = BEREICHE[k], oben = kopf(name, 'Zurück zu den Einstellungen');
     const male = () => seite.replaceChildren(oben, ...baue(tabsNeu, male));
     male();
     seite.scrollTop = 0;

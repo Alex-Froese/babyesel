@@ -1,4 +1,6 @@
 // Kleine Helfer für die Oberfläche
+export const IOS = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+
 const st = d => `<svg class="st" viewBox="0 0 24 24" aria-hidden="true">${d}</svg>`;
 export const ICON = {
   einkauf: st('<path d="M5 8h14l1 12H4zM9 8V7a3 3 0 0 1 6 0v1"/>'),
@@ -38,10 +40,16 @@ export function el(tag, eigenschaften = {}, ...kinder) {
   return e;
 }
 
+// Ein offenes Blatt liegt über allem anderen. Der Hinweis zieht deshalb hinein und rechtzeitig wieder heraus.
+const tafel = document.querySelector('#hinweis');
+document.addEventListener('close', e => { if (e.target.contains(tafel)) document.body.append(tafel); }, true);
+
 export function hinweis(text, knopf, dauer = 3000) {
+  const wirt = [...document.querySelectorAll('dialog[open]')].at(-1) ?? document.body;
+  if (tafel.parentElement !== wirt) wirt.append(tafel);
   const kasten = el('div', {}, el('span', { textContent: text }));
   if (knopf) kasten.append(el('button', { textContent: knopf.text, onclick: () => { kasten.remove(); knopf.tu(); } }));
-  document.querySelector('#hinweis').replaceChildren(kasten);
+  tafel.replaceChildren(kasten);
   if (dauer) setTimeout(() => kasten.remove(), dauer);
 }
 
@@ -56,7 +64,7 @@ export function blatt(titel, inhalt, danach) {
 }
 
 // Fragt nach und liefert den Wert des gedrückten Knopfs, bei Abbruch null.
-// Ein Knopf mit „tu“ führt seine Aktion noch im Fingertipp aus (nötig fürs Teilen auf dem iPhone).
+// Ein Knopf mit „tu“ führt seine Aktion noch im Fingertipp aus (nötig fürs Teilen).
 export function frage(titel, text, knoepfe) {
   return new Promise(fertig => {
     let antwort = null;

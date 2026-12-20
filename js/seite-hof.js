@@ -6,6 +6,7 @@ import { herz, portrait, tier } from './tiere.js';
 import { DEKO, dekoBild, gluehwuermchen, preis, regal, schneefall, szene } from './hofszene.js';
 import { aendereTier, fuettere, gibZurueck, GOLD, HEU, HOECHSTENS, JE_GOLD, JE_STUFE, kaufe, kaufeOrt, ladeHof, LOHN, meldeNeues, neuerBrief, ORTE, stelleHin, stufe, STUFEN } from './hof.js';
 import { herzregen } from './herzen.js';
+import { tiefer } from './zurueck.js';
 
 const NICHT_GESPEICHERT = 'Das konnte ich nicht speichern. Bitte noch einmal versuchen.';
 const WIESE = { fruehling: '#54A23A', sommer: '#4A9A31', herbst: '#7E8E33', winter: '#CBDBE8', nacht: '#3C5552' };
@@ -18,7 +19,7 @@ function stimmung() {
 }
 
 export function zeigeHof(seite, fuss) {
-  let weg = false, hof = null, gewaehlt = null, gestalten = false, unten = 720, brief = null, einheit = 1, hub = 0, obenWeg = 0, ort = 'hof', wisch = 0, wechselt = false;
+  let weg = false, hof = null, gewaehlt = null, gestalten = false, unten = 720, brief = null, einheit = 1, hub = 0, obenWeg = 0, ort = 'hof', wisch = 0, wechselt = false, imAlbum = false;
   const zeit = stimmung(), vieh = new Map(), deko = new Map(), uhren = new Set(), bauen = wert('hofDeko');
   const spaeter = (fn, ms) => { const u = setTimeout(() => { uhren.delete(u); if (!weg) fn(); }, ms); uhren.add(u); };
   fuss.replaceChildren();
@@ -340,7 +341,14 @@ export function zeigeHof(seite, fuss) {
 
   // ---------- Album, Briefchen, Begrüßung ----------
   function oeffneAlbum() {
-    import('./album.js').then(a => { if (weg) return; anhalten(); a.zeigeAlbum(seite, starte); }).catch(() => hinweis('Das ließ sich gerade nicht öffnen.'));
+    if (imAlbum) return;
+    imAlbum = true;
+    import('./album.js').then(async a => {
+      if (weg) return;
+      anhalten();
+      tiefer(() => { imAlbum = false; starte().catch(nichtGeladen); });
+      await a.zeigeAlbum(seite, () => !weg && imAlbum);
+    }).catch(f => { console.error(f); if (weg) return; imAlbum = false; starte().catch(nichtGeladen); hinweis('Das ließ sich gerade nicht öffnen.'); });
   }
   const neuLaden = async () => { await laden(); if (weg || !buehne.isConnected) return; maleTiere(); if (gewaehlt && vieh.has(gewaehlt)) malePult(); else waehle(null); };
   function oeffneTier(t) { import('./album.js').then(a => { if (!weg) a.zeigeTier(t, hof, neuLaden); }).catch(() => hinweis('Das ließ sich gerade nicht öffnen.')); }
@@ -400,12 +408,13 @@ export function zeigeHof(seite, fuss) {
     groesse.observe(seite);
     uhr = setInterval(laufLos, 2600);
     await laden();
-    if (weg) return;
+    if (weg || imAlbum) return;
     maleOrt();
     malePost();
     meldeNeues(false).catch(() => {});
     await begruesse();
   }
-  starte().catch(f => { console.error(f); hinweis('Der Hof ließ sich gerade nicht laden.'); });
+  const nichtGeladen = f => { console.error(f); hinweis('Der Hof ließ sich gerade nicht laden.'); };
+  starte().catch(nichtGeladen);
   return () => { weg = true; anhalten(); };
 }
