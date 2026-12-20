@@ -1,5 +1,5 @@
 // Start der App: Einstellungen laden, Tabs aufbauen, Offline-Betrieb anmelden
-import { ladeEinstellungen, wert } from './einstellungen.js';
+import { ladeEinstellungen, setze, wert } from './einstellungen.js';
 import { el, ICON, hinweis } from './ui.js';
 import { zeigeEinkauf } from './seite-einkauf.js';
 import { pruefeInstallation } from './installieren.js';
@@ -8,9 +8,9 @@ const seite = document.querySelector('#seite'), fuss = document.querySelector('#
 const kopf = titel => el('header', { className: 'kopf' }, el('h1', {}, el('small', { textContent: wert('appName') }), titel), el('button', { className: 'rund', ariaLabel: 'Einstellungen', html: ICON.rad, onclick: () => gehe('einstellungen') }));
 
 // Alles außer dem Einkauf lädt erst beim Öffnen, damit der Start schnell bleibt
-const spaet = (lade, zeige) => () => {
+const spaet = (lade, zeige) => extra => {
   let weg = false, raeume = null;
-  lade().then(m => { if (!weg) raeume = zeige(m) ?? null; }).catch(f => {
+  lade().then(m => { if (!weg) raeume = zeige(m, extra) ?? null; }).catch(f => {
     console.error(f);
     if (!weg) { fuss.replaceChildren(); seite.replaceChildren(kopf('Moment'), el('div', { className: 'leer mitte' }, el('h2', { textContent: 'Das ließ sich gerade nicht öffnen' }), el('p', { textContent: 'Schließ die App ganz und öffne sie neu.' }))); }
   });
@@ -23,16 +23,16 @@ const BEREICHE = {
   wuensche: { name: 'Wünsche', zeige: spaet(MODULE.wuensche, m => m.zeigeWuensche(seite, fuss, kopf)) },
   hof: { name: 'Hof', zeige: spaet(MODULE.hof, m => m.zeigeHof(seite, fuss)) },
   tresor: { name: 'Tresor', zeige: spaet(MODULE.tresor, m => m.zeigeTresor(seite, fuss, kopf)) },
-  einstellungen: { zeige: spaet(MODULE.einstellungen, m => m.zeigeEinstellungen(seite, fuss, () => gehe(vorher), maleTabs)) },
+  einstellungen: { zeige: spaet(MODULE.einstellungen, (m, extra) => m.zeigeEinstellungen(seite, fuss, () => gehe(vorher), maleTabs, extra)) },
 };
 
 let offen = null, vorher = 'einkauf', aufraeumen = null;
-function gehe(ziel) {
+function gehe(ziel, extra) {
   if (offen && offen !== 'einstellungen') vorher = offen;
   aufraeumen?.();
   offen = ziel;
   seite.scrollTop = 0;
-  aufraeumen = BEREICHE[ziel].zeige() ?? null;
+  aufraeumen = BEREICHE[ziel].zeige(extra) ?? null;
   maleTabs();
 }
 function maleTabs() {
@@ -70,6 +70,16 @@ async function meldeOfflineAn() {
   } catch (f) { console.warn('Offline-Betrieb nicht verfügbar', f); }
 }
 
+// Sanfte Erinnerung ans Sichern: frühestens 30 Tage nach dem ersten Start, der letzten Sicherung oder der letzten Erinnerung
+const MONAT = 30 * 864e5;
+function erinnere() {
+  if (!wert('ersterStart')) return setze('ersterStart', Date.now());
+  const seit = Math.max(wert('ersterStart'), wert('letzteSicherung') ?? 0, wert('letzteErinnerung') ?? 0);
+  if (!wert('sicherungErinnern') || Date.now() - seit < MONAT || document.hidden || offen !== 'einkauf' || document.querySelector('dialog[open], .anleitung, #hinweis > div') || document.activeElement?.matches('input')) return;
+  hinweis('Magst du deine Listen mal wieder sichern?', { text: 'Sichern', tu: () => gehe('einstellungen', 'daten') }, 9000);
+  return setze('letzteErinnerung', Date.now());
+}
+
 try {
   await ladeEinstellungen();
   gehe('einkauf');
@@ -82,6 +92,7 @@ try {
 meldeOfflineAn();
 // Die übrigen Bereiche vorwärmen, damit auch der erste Tipp sofort reagiert
 setTimeout(() => Object.values(MODULE).forEach(lade => lade().catch(() => {})), 1500);
+setTimeout(() => { if (offen) Promise.resolve(erinnere()).catch(() => {}); }, 5000);
 // Aufräumen hat Zeit, bis die App längst bedienbar ist
 setTimeout(() => import('./bilder.js').then(b => b.raeumeAuf()).catch(() => {}), 8000);
 setTimeout(() => import('./fotos.js').then(f => f.ladeFotosNach()).catch(() => {}), 12000);

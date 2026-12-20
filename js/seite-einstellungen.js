@@ -1,19 +1,24 @@
-// Einstellungen: in P1 Aussehen, App-Name, Tierfreunde und Daten. Der Rest folgt in P6.
+// Einstellungen: oben das Aussehen mit Vorschau, darunter ein Bereich je Thema. Alles wirkt sofort.
 import { el, ICON, hinweis, frage } from './ui.js';
-import { wert, setze, FARBEN } from './einstellungen.js';
+import { wert, setze } from './einstellungen.js';
 import { erstelleSicherung, liesSicherung, spieleEin } from './sicherung.js';
 import { leereAlles } from './db.js';
 import { zeigeAnleitung, istInstalliert } from './installieren.js';
 import { finde, GRUPPEN, tierbild } from './fotos.js';
+import { baueAussehen } from './aussehen.js';
 
 const datum = z => new Date(z).toLocaleDateString('de-DE', { day: 'numeric', month: 'long', year: 'numeric' });
-const gruppe = (titel, inhalt, notiz) => el('section', { className: 'gruppe' }, el('h2', { textContent: titel }), el('div', { className: 'karte' }, inhalt), notiz && el('p', { textContent: notiz }));
+const gruppe = (titel, inhalt, notiz) => el('section', { className: 'gruppe' }, titel && el('h2', { textContent: titel }), el('div', { className: 'karte' }, inhalt), notiz && el('p', { textContent: notiz }));
 const beschriftet = (titel, text) => el('span', { textContent: titel }, text && el('small', { textContent: text }));
 const schalter = (titel, text, k, danach) => el('label', { className: 'zeile' }, beschriftet(titel, text),
   el('input', { type: 'checkbox', className: 'schalter', checked: wert(k), onchange: async e => { await setze(k, e.target.checked); danach?.(); } }));
-const KOPFBILD = { taeglich: 'Täglich neu', oeffnen: 'Bei jedem Öffnen', fest: 'Lieblingsbild', aus: 'Aus' };
-const oeffneBilder = fn => () => import('./bilderwahl.js').then(fn).catch(() => hinweis('Das ließ sich gerade nicht öffnen.'));
+const eingabe = (k, name, standard, danach) => {
+  const f = el('input', { type: 'text', ariaLabel: name, value: wert(k), maxLength: 40, enterKeyHint: 'done', onkeydown: e => { if (e.key === 'Enter') f.blur(); }, onchange: async () => { f.value = f.value.trim() || standard; await setze(k, f.value); danach?.(); } });
+  return el('label', { className: 'zeile' }, el('span', { textContent: 'Name' }), f);
+};
 const taste = (titel, text, tu, art = '') => el('button', { className: 'zeile ' + art, onclick: tu }, beschriftet(titel, text));
+const lade = (modul, fn) => () => modul().then(fn).catch(() => hinweis('Das ließ sich gerade nicht öffnen.'));
+const inBildern = fn => lade(() => import('./bilderwahl.js'), fn), imTresor = fn => lade(() => import('./seite-tresor.js'), fn);
 
 async function sichern() {
   let datei;
@@ -58,65 +63,97 @@ async function allesLoeschen() {
   location.reload();
 }
 
-export function zeigeEinstellungen(seite, fuss, zurueck, tabsNeu) {
-  fuss.replaceChildren();
-  const farben = el('div', { className: 'farben' });
-  const maleFarben = () => farben.replaceChildren(...Object.entries(FARBEN).map(([k, f]) => {
-    const probe = el('span', { className: 'probe' }, el('i'), el('i'));
-    probe.style.background = f.grund;
-    probe.children[0].style.background = k === 'nacht' ? '#F2A7B8' : f.punkt;
-    probe.children[1].style.background = k === 'nacht' ? '#3A2C31' : '#fff';
-    return el('button', { 'aria-pressed': String(wert('farbe') === k), onclick: async () => { await setze('farbe', k); maleFarben(); } }, probe, f.name);
-  }));
-  maleFarben();
-  const datei = el('input', { type: 'file', accept: '.json,application/json', hidden: true, id: 'sicherung-datei', onchange: () => { const d = datei.files[0]; datei.value = ''; if (d) zurueckholen(d); } });
-  const name = el('input', { type: 'text', id: 'app-name', ariaLabel: 'Name der App', value: wert('appName'), maxLength: 40, enterKeyHint: 'done', onkeydown: e => { if (e.key === 'Enter') name.blur(); }, onchange: () => { name.value = name.value.trim() || 'Babyesel Shopping'; setze('appName', name.value); } });
-  const letzte = wert('letzteSicherung');
+// ---------- Die Bereiche ----------
+const einkauf = () => [
+  gruppe(null, [
+    schalter('Vorschläge beim Tippen', null, 'vorschlaege'), schalter('Nach Kategorien sortieren', null, 'kategorien'),
+    taste('Kategorien', 'Umbenennen und so sortieren, wie du durch deinen Laden gehst', lade(() => import('./reihenfolge.js'), r => r.zeigeReihenfolge())),
+  ]),
+  gruppe('An jedem Eintrag', [schalter('Mengen', 'Zum Beispiel „2×“ oder „500 g“', 'mengen'), schalter('Notizen', null, 'notizen'), schalter('Fotos', 'Zum Beispiel von genau diesem Shampoo', 'fotos')]),
+  gruppe('Beim Abhaken', [schalter('Belohnung', 'Ein Tierfoto, wenn alles abgehakt ist', 'belohnung'), schalter('Leichtes Tippgefühl', 'Wenn dein iPhone das kann', 'haptik')]),
+];
+const wuensche = () => [
+  gruppe(null, [
+    schalter('Fotos', null, 'wunschFotos'), schalter('Preise', null, 'wunschPreise'), schalter('Links zum Shop', null, 'wunschLinks'),
+    schalter('Sparziele', 'Zählt mit, was du schon zusammen hast', 'sparziele'), schalter('In die Einkaufsliste', 'Knopf an jedem Wunsch', 'wunschInListe'), schalter('Summe anzeigen', null, 'wunschSumme'),
+  ], 'Was du ausschaltest, wird nur ausgeblendet. Es geht nichts verloren.'),
+];
+const tresor = tabsNeu => {
+  const symbole = el('div', { className: 'symbole', role: 'group', ariaLabel: 'Symbol' });
+  const male = () => symbole.replaceChildren(...Object.entries({ tresor: 'Schloss', geschenk: 'Geschenk', wuensche: 'Herz' }).map(([k, n]) => el('button', { ariaLabel: n, 'aria-pressed': String(wert('tresorSymbol') === k), html: ICON[k], onclick: async () => { await setze('tresorSymbol', k); male(); tabsNeu(); } })));
+  male();
+  const zeit = el('select', { id: 'tresor-sperre', onchange: () => setze('tresorSperre', +zeit.value) }, [[1, '1 Minute'], [3, '3 Minuten'], [10, '10 Minuten']].map(([m, t]) => el('option', { value: m, textContent: t })));
+  zeit.value = wert('tresorSperre');
+  return [
+    gruppe(null, [
+      eingabe('tresorName', 'Name des Tresors', 'Geschenkideen für meinen Schatz', tabsNeu),
+      el('div', { className: 'zeile' }, el('span', { textContent: 'Symbol' }), symbole),
+      el('label', { className: 'zeile' }, beschriftet('Sperren nach', 'Beim Verlassen immer sofort'), zeit),
+    ]),
+    gruppe(null, [taste('PIN ändern', null, imTresor(t => t.wechsleTresorPin())), taste('Tresor zurücksetzen', 'Leert ihn für immer', imTresor(t => t.setzeTresorZurueck()), 'gefahr')], 'Die PIN schützt vor neugierigen Blicken. Vergisst du sie, lässt sich der Tresor nur noch leeren.'),
+  ];
+};
+const bilder = () => {
+  const namen = { taeglich: 'Täglich neu', oeffnen: 'Bei jedem Öffnen', fest: 'Lieblingsbild', aus: 'Aus' };
   const modus = el('select', { id: 'kopfbild', onchange: async () => {
-    if (modus.value === 'fest' && !finde(wert('kopfbildFest'))) oeffneBilder(b => b.waehleLieblingsbild(zeigeModus))(); else await setze('kopfbild', modus.value);
-  } }, Object.entries(KOPFBILD).map(([k, t]) => el('option', { value: k, textContent: t })));
+    if (modus.value === 'fest' && !finde(wert('kopfbildFest'))) inBildern(b => b.waehleLieblingsbild(zeigeModus))(); else await setze('kopfbild', modus.value);
+  } }, Object.entries(namen).map(([k, t]) => el('option', { value: k, textContent: t })));
   const zeigeModus = () => { modus.value = wert('kopfbild'); };
   zeigeModus();
-  const sperrzeit = el('select', { id: 'tresor-sperre', onchange: () => setze('tresorSperre', +sperrzeit.value) }, [[1, 'Nach 1 Minute'], [3, 'Nach 3 Minuten'], [10, 'Nach 10 Minuten']].map(([m, t]) => el('option', { value: m, textContent: t })));
-  sperrzeit.value = wert('tresorSperre');
-  const tresorName = el('input', { type: 'text', id: 'tresor-name', ariaLabel: 'Name des Tresors', value: wert('tresorName'), maxLength: 40, enterKeyHint: 'done', onkeydown: e => { if (e.key === 'Enter') tresorName.blur(); }, onchange: async () => { tresorName.value = tresorName.value.trim() || 'Geschenkideen für meinen Schatz'; await setze('tresorName', tresorName.value); tabsNeu(); } });
-  const symbole = el('div', { className: 'symbole', role: 'group', ariaLabel: 'Symbol' });
-  const maleSymbole = () => symbole.replaceChildren(...Object.entries({ tresor: 'Schloss', geschenk: 'Geschenk', wuensche: 'Herz' }).map(([k, n]) => el('button', { ariaLabel: n, 'aria-pressed': String(wert('tresorSymbol') === k), html: ICON[k], onclick: async () => { await setze('tresorSymbol', k); maleSymbole(); tabsNeu(); } })));
-  maleSymbole();
-  const imTresor = fn => () => import('./seite-tresor.js').then(fn).catch(() => hinweis('Das ließ sich gerade nicht öffnen.'));
   // Kleines Foto vor dem Schalter: zeigt die Tierart und den Rosé-Schleier
   const mitBild = (zeile, id) => { zeile.prepend(el('span', { className: 'mini' }, tierbild(finde(id), 'klein', ''))); return zeile; };
-
-  seite.replaceChildren(
-    el('header', { className: 'kopf' }, el('button', { className: 'rund', ariaLabel: 'Zurück', html: ICON.zurueck, onclick: zurueck }), el('h1', { textContent: 'Einstellungen' })),
-    gruppe('Aussehen', [farben, schalter('Dunkel wie das iPhone', 'Wechselt zu Mitternacht, wenn dein iPhone dunkel ist', 'dunkelWieIphone')]),
-    gruppe('Einkauf', [
-      schalter('Vorschläge beim Tippen', null, 'vorschlaege'), schalter('Nach Kategorien sortieren', null, 'kategorien'),
-      taste('Reihenfolge im Laden', 'So, wie du durch deinen Laden gehst', () => import('./reihenfolge.js').then(r => r.zeigeReihenfolge()).catch(() => hinweis('Das ließ sich gerade nicht öffnen.'))),
-      schalter('Mengen', 'Zum Beispiel „2×“ oder „500 g“', 'mengen'), schalter('Notizen', null, 'notizen'), schalter('Fotos an Einträgen', null, 'fotos'), schalter('Leichtes Tippgefühl', 'Beim Abhaken, wenn dein iPhone das kann', 'haptik'),
-    ]),
-    gruppe('Wünsche', [
-      schalter('Fotos', null, 'wunschFotos'), schalter('Preise', null, 'wunschPreise'), schalter('Links zum Shop', null, 'wunschLinks'),
-      schalter('Sparziele', 'Zählt mit, was du schon zusammen hast', 'sparziele'), schalter('In die Einkaufsliste', 'Knopf an jedem Wunsch', 'wunschInListe'), schalter('Summe anzeigen', null, 'wunschSumme'),
-    ]),
-    gruppe('Tresor', [
-      el('label', { className: 'zeile' }, el('span', { textContent: 'Name' }), tresorName),
-      el('div', { className: 'zeile' }, el('span', { textContent: 'Symbol' }), symbole),
-      el('label', { className: 'zeile' }, beschriftet('Automatisch sperren', 'Beim Verlassen sperrt er immer sofort'), sperrzeit),
-      taste('PIN ändern', null, imTresor(t => t.wechsleTresorPin())), taste('Tresor zurücksetzen', 'Leert ihn für immer', imTresor(t => t.setzeTresorZurueck()), 'gefahr'),
-    ]),
-    gruppe('Bilder', [
+  return [
+    gruppe(null, [
       el('label', { className: 'zeile' }, el('span', { textContent: 'Bild über der Liste' }), modus),
-      taste('Lieblingsbild aussuchen', null, oeffneBilder(b => b.waehleLieblingsbild(zeigeModus))),
-      taste('Eigene Bilder', 'Eure Fotos über der Liste und als Belohnung', oeffneBilder(b => b.zeigeEigene())),
-      schalter('Nur eigene Bilder zeigen', 'Gilt, sobald du welche hinzugefügt hast', 'nurEigene'),
-      schalter('Belohnung', 'Ein Tierfoto, wenn alles abgehakt ist', 'belohnung'),
+      taste('Lieblingsbild aussuchen', null, inBildern(b => b.waehleLieblingsbild(zeigeModus))),
       mitBild(schalter('Rosé-Schleier', 'Ein zarter, warmer Ton auf allen Fotos', 'roseFilter'), 'katze-09'),
     ]),
-    gruppe('Diese Tiere zeigen', Object.entries(GRUPPEN).map(([g, { name, schalter: k }]) => mitBild(schalter(name, null, k), g + '-01')).concat(taste('Bildnachweise', null, oeffneBilder(b => b.zeigeNachweise())))),
-    gruppe('Tierfreunde', [schalter('Hof anzeigen', 'Aus bedeutet: nur die schlichte App', 'tierfreunde', tabsNeu), schalter('Bewegte Tiere', null, 'bewegung')]),
-    gruppe('App', [el('label', { className: 'zeile' }, el('span', { textContent: 'Name' }), name), istInstalliert() ? null : taste('Auf den Home-Bildschirm holen', 'Anleitung in drei Schritten', zeigeAnleitung)].filter(Boolean), 'Der Name unter dem Icon bleibt so, wie er beim Installieren war.'),
-    gruppe('Daten', [taste('Sicherung speichern', letzte ? 'Zuletzt am ' + datum(letzte) : 'Noch keine Sicherung', sichern), taste('Sicherung einspielen', null, () => datei.click()), taste('Alles löschen', null, allesLoeschen, 'gefahr')], 'Alles bleibt auf deinem iPhone. Nichts wird ins Internet geschickt.'),
-    gruppe('Gemeinsame Liste', [el('div', { className: 'zeile', 'aria-disabled': 'true' }, beschriftet('Zusammen einkaufen', 'Kommt bald'), el('input', { type: 'checkbox', className: 'schalter', disabled: true, ariaLabel: 'Gemeinsame Liste, kommt bald' }))], 'Dann seht ihr beide Einkauf und Wünsche und tragt gemeinsam ein. Der Tresor bleibt nur bei dir.'), datei);
-  seite.scrollTop = 0;
+    gruppe('Diese Tiere zeigen', Object.entries(GRUPPEN).map(([g, { name, schalter: k }]) => mitBild(schalter(name, null, k), g + '-01'))),
+    gruppe('Eure Fotos', [taste('Eigene Bilder', 'Über der Liste und als Belohnung', inBildern(b => b.zeigeEigene())), schalter('Nur eigene Bilder zeigen', 'Gilt, sobald du welche hinzugefügt hast', 'nurEigene')]),
+    gruppe(null, [taste('Bildnachweise', null, inBildern(b => b.zeigeNachweise()))]),
+  ];
+};
+const tierfreunde = tabsNeu => [gruppe(null, [schalter('Hof anzeigen', 'Aus bedeutet: nur die schlichte App', 'tierfreunde', tabsNeu), schalter('Bewegungen', 'Aus hält alle Tiere und Übergänge an', 'bewegung')])];
+const app = () => [
+  gruppe(null, [eingabe('appName', 'Name der App', 'Babyesel Shopping'), !istInstalliert() && taste('Auf den Home-Bildschirm holen', 'Anleitung in drei Schritten', zeigeAnleitung)], 'Der Name unter dem Icon bleibt so, wie er beim Installieren war.'),
+  gruppe('Gemeinsame Liste', [el('div', { className: 'zeile', 'aria-disabled': 'true' }, beschriftet('Zusammen einkaufen', 'Kommt bald'), el('input', { type: 'checkbox', className: 'schalter', disabled: true, ariaLabel: 'Gemeinsame Liste, kommt bald' }))], 'Dann seht ihr beide Einkauf und Wünsche und tragt gemeinsam ein. Der Tresor bleibt nur bei dir.'),
+];
+const daten = () => {
+  const datei = el('input', { type: 'file', accept: '.json,application/json', hidden: true, id: 'sicherung-datei', onchange: () => { const d = datei.files[0]; datei.value = ''; if (d) zurueckholen(d); } }), letzte = wert('letzteSicherung');
+  return [
+    gruppe('Sicherung', [taste('Sicherung speichern', letzte ? 'Zuletzt am ' + datum(letzte) : 'Noch keine Sicherung', sichern), taste('Sicherung einspielen', null, () => datei.click()), schalter('Daran erinnern', 'Höchstens einmal im Monat', 'sicherungErinnern')], 'In der Datei steckt alles, auch deine Bilder. Der Tresor bleibt darin verschlüsselt.'),
+    gruppe(null, [taste('Alles löschen', null, allesLoeschen, 'gefahr')], 'Alles bleibt auf deinem iPhone. Nichts wird ins Internet geschickt.'), datei,
+  ];
+};
+// Name, Symbol aus ICON, was darin steckt, Inhalt
+const BEREICHE = {
+  einkauf: ['Einkauf', 'einkauf', 'Vorschläge, Kategorien, Belohnung', einkauf],
+  wuensche: ['Wünsche', 'wuensche', 'Preise, Sparziele, Summe', wuensche],
+  tresor: ['Tresor', 'tresor', 'Name, PIN, automatisch sperren', tresor],
+  bilder: ['Bilder', 'kamera', 'Tiere, Lieblingsbild, eigene Fotos', bilder],
+  tierfreunde: ['Tierfreunde', 'hof', 'Hof und Bewegungen', tierfreunde],
+  app: ['App', 'home', 'Name und gemeinsame Liste', app],
+  daten: ['Daten', 'teilen', 'Sichern, einspielen, löschen', daten],
+};
+
+// start: öffnet gleich einen Bereich, zum Beispiel „daten“ aus der Erinnerung ans Sichern
+export function zeigeEinstellungen(seite, fuss, zurueck, tabsNeu, start) {
+  let hoehe = 0;
+  fuss.replaceChildren();
+  const kopf = (titel, wohin, tu) => el('header', { className: 'kopf' }, el('button', { className: 'rund', ariaLabel: wohin, html: ICON.zurueck, onclick: tu }), el('h1', { textContent: titel }));
+  function uebersicht(zuletzt) {
+    seite.replaceChildren(kopf('Einstellungen', 'Zurück', zurueck),
+      gruppe('Aussehen', [...baueAussehen(), schalter('Dunkel wie das iPhone', 'Wechselt zu Mitternacht, wenn dein iPhone dunkel ist', 'dunkelWieIphone')]),
+      gruppe(null, Object.entries(BEREICHE).map(([k, [name, symbol, text]]) => el('button', { className: 'zeile', id: 'bereich-' + k, onclick: () => bereich(k) }, el('i', { className: 'zeichen', html: ICON[symbol] }), beschriftet(name, text), el('i', { className: 'pfeil', html: ICON.vor })))));
+    seite.scrollTop = hoehe;
+    if (zuletzt) document.querySelector('#bereich-' + zuletzt).focus({ preventScroll: true });
+  }
+  function bereich(k) {
+    hoehe = seite.scrollTop;
+    const [name, , , baue] = BEREICHE[k], oben = kopf(name, 'Zurück zu den Einstellungen', () => uebersicht(k));
+    seite.replaceChildren(oben, ...baue(tabsNeu));
+    seite.scrollTop = 0;
+    oben.firstChild.focus({ preventScroll: true });
+  }
+  if (start in BEREICHE) bereich(start); else uebersicht();
 }

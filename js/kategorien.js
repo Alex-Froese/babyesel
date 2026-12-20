@@ -19,7 +19,8 @@ export const KATEGORIEN = DATEN.map(([id, name]) => ({ id, name }));
 // Kategorien in ihrer eigenen Reihenfolge. saetze: Inhalt des Speichers „categories“
 export function sortiert(saetze) {
   const rang = new Map(saetze.filter(s => s.art === 'kategorie').map(s => [s.id.slice(4), s.rang]));
-  return KATEGORIEN.map((k, i) => ({ ...k, rang: rang.get(k.id) ?? i })).sort((a, b) => a.rang - b.rang);
+  const name = new Map(saetze.filter(s => s.art === 'kategorie' && s.name).map(s => [s.id.slice(4), s.name]));
+  return KATEGORIEN.map((k, i) => ({ id: k.id, name: name.get(k.id) ?? k.name, rang: rang.get(k.id) ?? i })).sort((a, b) => a.rang - b.rang);
 }
 export const istKategorie = id => DATEN.some(d => d[0] === id);
 

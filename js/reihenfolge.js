@@ -1,8 +1,7 @@
-// Kategorien per Ziehen so sortieren, wie sie durch den Laden geht
-import { alle, speichereMehrere } from './db.js';
+// Kategorien umbenennen und per Ziehen so sortieren, wie sie durch den Laden geht
+import { alle, speichere, speichereMehrere } from './db.js';
 import { el, ICON, blatt, hinweis } from './ui.js';
-import { sortiert } from './kategorien.js';
-
+import { KATEGORIEN, sortiert } from './kategorien.js';
 
 export async function zeigeReihenfolge() {
   const liste = el('div', { className: 'karte sortieren' });
@@ -45,7 +44,17 @@ export async function zeigeReihenfolge() {
     speichern();
   };
 
-  liste.append(...sortiert(await alle('categories')).map(k => el('div', { className: 'zeile', 'data-kat': k.id }, el('span', { textContent: k.name }),
+  // Ein leeres Feld holt den ursprünglichen Namen zurück
+  const namensfeld = k => {
+    const standard = KATEGORIEN.find(x => x.id === k.id).name;
+    const f = el('input', { type: 'text', value: k.name, maxLength: 30, ariaLabel: standard + ' umbenennen', autocomplete: 'off', enterKeyHint: 'done', onkeydown: e => { if (e.key === 'Enter') f.blur(); }, onchange: () => {
+      const neu = f.value.trim();
+      f.value = neu || standard;
+      speichere('categories', { id: 'kat:' + k.id, art: 'kategorie', rang: [...liste.children].indexOf(f.parentElement), name: neu === standard ? '' : neu }).catch(() => hinweis('Den Namen konnte ich nicht speichern.'));
+    } });
+    return f;
+  };
+  liste.append(...sortiert(await alle('categories')).map(k => el('div', { className: 'zeile', 'data-kat': k.id }, namensfeld(k),
     el('button', { className: 'rund griff', ariaLabel: `${k.name} verschieben, mit Pfeiltasten oder ziehen`, html: ICON.griff, onpointerdown: ziehe, onkeydown: taste }))));
-  blatt('Reihenfolge im Laden', [el('p', { textContent: 'Zieh die Kategorien so, wie du durch deinen Laden gehst.' }), liste]);
+  blatt('Kategorien', [el('p', { textContent: 'Zieh sie so, wie du durch deinen Laden gehst. Tipp auf einen Namen, um ihn zu ändern.' }), liste]);
 }

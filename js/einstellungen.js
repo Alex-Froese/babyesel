@@ -1,10 +1,16 @@
 // Einstellungen mit Standardwerten. scope sagt, ob ein Wert nur für dieses Gerät gilt
 // oder später mit der gemeinsamen Liste geteilt werden darf.
 import { alle, speichere } from './db.js';
+import { drehe } from './farbton.js';
 
 const STANDARD = {
   farbe: ['rose', 'geraet'],
   dunkelWieIphone: [false, 'geraet'],
+  waerme: [0, 'geraet'], // Farbtemperatur in Grad, -12 (kühl) bis 12 (warm)
+  schrift: [1, 'geraet'], // Faktor für die Textgröße
+  ersterStart: [null, 'geraet'],
+  sicherungErinnern: [true, 'geraet'],
+  letzteErinnerung: [null, 'geraet'],
   appName: ['Babyesel Shopping', 'geraet'],
   tierfreunde: [true, 'geraet'],
   bewegung: [true, 'geraet'],
@@ -53,6 +59,8 @@ export async function ladeEinstellungen() {
   wendeAn();
 }
 export const wert = k => werte[k];
+// Zeigt einen Wert sofort, ohne ihn zu speichern (Regler in Bewegung)
+export function probiere(k, value) { werte[k] = value; wendeAn(); }
 export async function setze(k, value) {
   werte[k] = value;
   wendeAn();
@@ -61,16 +69,34 @@ export async function setze(k, value) {
 
 export const ruhig = () => !werte.bewegung || matchMedia('(prefers-reduced-motion: reduce)').matches;
 
+const TOENE = ['--akzent', '--kraeftig', '--linie', '--zart'];
+let gedreht = null, tonWaerme = 0, ton = {};
+// Holt die Grundfarben aus app.css und dreht sie. Gerechnet wird nur, wenn sich etwas geändert hat.
+function faerbe(wurzel, farbe) {
+  const art = farbe + werte.waerme;
+  if (art === gedreht) return;
+  gedreht = art;
+  if (tonWaerme !== werte.waerme) { tonWaerme = werte.waerme; ton = {}; }
+  for (const t of TOENE) wurzel.style.removeProperty(t);
+  if (!werte.waerme) return;
+  const stil = getComputedStyle(wurzel);
+  ton[farbe] = Object.fromEntries(TOENE.map(t => [t, drehe(stil.getPropertyValue(t).trim(), werte.waerme)]));
+  for (const t of TOENE) wurzel.style.setProperty(t, ton[farbe][t]);
+}
+
 const dunkel = matchMedia('(prefers-color-scheme: dark)');
 dunkel.addEventListener('change', () => wendeAn());
 export function wendeAn() {
   const farbe = werte.dunkelWieIphone && dunkel.matches ? 'nacht' : werte.farbe in FARBEN ? werte.farbe : 'rose';
   const wurzel = document.documentElement;
   wurzel.dataset.farbe = farbe;
+  wurzel.style.setProperty('--schrift', werte.schrift);
+  faerbe(wurzel, farbe);
   wurzel.classList.toggle('ruhig', !werte.bewegung);
+  wurzel.classList.toggle('grossschrift', werte.schrift > 1.2);
   wurzel.classList.toggle('rosefilter', werte.roseFilter);
   document.querySelector('meta[name=theme-color]').content = FARBEN[farbe].grund;
   document.title = werte.appName;
   // Kleiner Merkzettel, damit beim nächsten Start sofort die richtige Farbe da ist (siehe frueh.js)
-  try { localStorage.setItem('farbe', JSON.stringify({ farbe: werte.farbe, auto: werte.dunkelWieIphone })); } catch { /* dann eben ohne */ }
+  try { localStorage.setItem('farbe', JSON.stringify({ farbe: werte.farbe, auto: werte.dunkelWieIphone, schrift: werte.schrift, ton })); } catch { /* dann eben ohne */ }
 }
