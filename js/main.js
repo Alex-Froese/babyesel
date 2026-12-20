@@ -40,8 +40,11 @@ function maleTabs() {
   if (!sichtbar.includes(vorher)) vorher = 'einkauf';
   // Ein langer Tresor-Name passt nicht unter das Symbol, dann steht dort einfach Tresor
   const name = t => t === 'tresor' && wert('tresorName').length <= 10 ? wert('tresorName') : BEREICHE[t].name;
-  tabs.replaceChildren(...sichtbar.map(t => el('button', { html: ICON[t === 'tresor' ? wert('tresorSymbol') : t], onclick: () => gehe(t), ...(t === offen ? { 'aria-current': 'page' } : {}) }, name(t))));
+  tabs.replaceChildren(...sichtbar.map(t => el('button', { 'data-tab': t, className: t === 'hof' && t !== offen && wert('hofNeu') ? 'neu2' : '', html: ICON[t === 'tresor' ? wert('tresorSymbol') : t], onclick: () => gehe(t), ...(t === offen ? { 'aria-current': 'page' } : {}) }, name(t))));
 }
+
+addEventListener('tabs-neu', maleTabs);
+addEventListener('gehe', e => gehe(e.detail));
 
 // Tastatur: sichtbare Höhe übernehmen, damit die Eingabe direkt über der Tastatur sitzt
 const sicht = window.visualViewport;
@@ -92,6 +95,7 @@ try {
 meldeOfflineAn();
 // Die übrigen Bereiche vorwärmen, damit auch der erste Tipp sofort reagiert
 setTimeout(() => Object.values(MODULE).forEach(lade => lade().catch(() => {})), 1500);
+setTimeout(() => { if (offen) import('./hof.js').then(h => h.pruefePost()).catch(() => {}); }, 3000);
 setTimeout(() => { if (offen) Promise.resolve(erinnere()).catch(() => {}); }, 5000);
 // Aufräumen hat Zeit, bis die App längst bedienbar ist
 setTimeout(() => import('./bilder.js').then(b => b.raeumeAuf()).catch(() => {}), 8000);

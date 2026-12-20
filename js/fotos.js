@@ -70,7 +70,8 @@ export const GRUPPEN = {
 };
 export const FOTOS = DATEN.trim().split('\n').map(z => {
   const [id, name, x, y, r, unsplash, konto, fotograf] = z.split('|');
-  return { id, name, x: +x, y: +y, r: +r, unsplash, konto, fotograf, gruppe: id.split('-')[0] };
+  // Im Album kann sie jedem Tier einen eigenen Namen geben
+  return { id, standard: name, get name() { return wert('namen')?.[id] ?? name; }, x: +x, y: +y, r: +r, unsplash, konto, fotograf, gruppe: id.split('-')[0] };
 });
 // Die ersten drei jeder Gruppe liegen von Anfang an auf dem Handy (siehe sw.js), die übrigen kommen später nach.
 const STARTER = FOTOS.filter(f => +f.id.split('-')[1] <= 3);

@@ -13,6 +13,15 @@ const STANDARD = {
   letzteErinnerung: [null, 'geraet'],
   appName: ['Babyesel Shopping', 'geraet'],
   tierfreunde: [true, 'geraet'],
+  hofFuettern: [true, 'geraet'],
+  hofDeko: [true, 'geraet'],
+  hofZeiten: [true, 'geraet'], // Tages- und Jahreszeiten
+  hofBriefe: [true, 'geraet'],
+  gastTiere: [true, 'geraet'],
+  gastTag: [null, 'geraet'],
+  hofNeu: [false, 'geraet'], // Punkt am Hof-Tab
+  gemeldet: [null, 'geraet'], // Briefchen, für das es den Punkt schon gab
+  namen: [{}, 'geraet'], // eigene Tiernamen, Kennung zu Name
   bewegung: [true, 'geraet'],
   letzteSicherung: [null, 'geraet'],
   vorschlaege: [true, 'geraet'],

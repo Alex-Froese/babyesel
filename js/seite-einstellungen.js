@@ -113,7 +113,19 @@ const bilder = () => {
     gruppe(null, [taste('Bildnachweise', null, inBildern(b => b.zeigeNachweise()))]),
   ];
 };
-const tierfreunde = tabsNeu => [gruppe(null, [schalter('Hof anzeigen', 'Aus bedeutet: nur die schlichte App', 'tierfreunde', tabsNeu), schalter('Bewegungen', 'Aus hält alle Tiere und Übergänge an', 'bewegung')])];
+async function albumZurueck() {
+  if (!await frage('Album zurücksetzen?', 'Tiere, Fotos, Heu, Gold und Grundstücke fangen von vorn an. Briefchen bleiben.', [{ text: 'Zurücksetzen', art: 'rot', wert: true }, { text: 'Abbrechen', art: 'haupt' }])) return;
+  try { await (await import('./hof.js')).setzeAlbumZurueck(); } catch { return hinweis('Das hat nicht geklappt. Es ist noch alles da.'); }
+  hinweis('Rosi fängt noch einmal von vorn an');
+}
+const tierfreunde = (tabsNeu, neu) => [
+  gruppe(null, [schalter('Hof und Album', 'Aus bedeutet: nur die schlichte App', 'tierfreunde', () => { tabsNeu(); neu(); }), schalter('Bewegungen', 'Aus hält alle Tiere und Übergänge an', 'bewegung')]),
+  ...wert('tierfreunde') ? [
+    gruppe('Auf dem Hof', [schalter('Füttern und wachsen', 'Heu gibt es für jeden abgehakten Eintrag', 'hofFuettern'), schalter('Bauen', 'Gold für fertige Listen, für Deko und neue Grundstücke', 'hofDeko'), schalter('Tages- und Jahreszeiten', 'Abends schlafen die Tiere, im Winter schneit es', 'hofZeiten'), schalter('Gast-Tiere beim Einkauf', 'Ab und zu lugt ein Eselchen hervor', 'gastTiere')]),
+    gruppe('Briefchen', [schalter('Der Esel bringt Briefchen', null, 'hofBriefe'), taste('Briefchen schreiben', 'Für den Menschen, der dich lieb hat', lade(() => import('./briefe.js'), b => b.schreibe()))]),
+    gruppe(null, [taste('Album zurücksetzen', null, albumZurueck, 'gefahr')]),
+  ] : [],
+];
 const app = () => [
   gruppe(null, [eingabe('appName', 'Name der App', 'Babyesel Shopping'), !istInstalliert() && taste('Auf den Home-Bildschirm holen', 'Anleitung in drei Schritten', zeigeAnleitung)], 'Der Name unter dem Icon bleibt so, wie er beim Installieren war.'),
   gruppe('Gemeinsame Liste', [el('div', { className: 'zeile', 'aria-disabled': 'true' }, beschriftet('Zusammen einkaufen', 'Kommt bald'), el('input', { type: 'checkbox', className: 'schalter', disabled: true, ariaLabel: 'Gemeinsame Liste, kommt bald' }))], 'Dann seht ihr beide Einkauf und Wünsche und tragt gemeinsam ein. Der Tresor bleibt nur bei dir.'),
@@ -131,7 +143,7 @@ const BEREICHE = {
   wuensche: ['Wünsche', 'wuensche', 'Preise, Sparziele, Summe', wuensche],
   tresor: ['Tresor', 'tresor', 'Name, PIN, automatisch sperren', tresor],
   bilder: ['Bilder', 'kamera', 'Tiere, Lieblingsbild, eigene Fotos', bilder],
-  tierfreunde: ['Tierfreunde', 'hof', 'Hof und Bewegungen', tierfreunde],
+  tierfreunde: ['Tierfreunde', 'hof', 'Hof, Album, Briefchen', tierfreunde],
   app: ['App', 'home', 'Name und gemeinsame Liste', app],
   daten: ['Daten', 'teilen', 'Sichern, einspielen, löschen', daten],
 };
@@ -151,7 +163,8 @@ export function zeigeEinstellungen(seite, fuss, zurueck, tabsNeu, start) {
   function bereich(k) {
     hoehe = seite.scrollTop;
     const [name, , , baue] = BEREICHE[k], oben = kopf(name, 'Zurück zu den Einstellungen', () => uebersicht(k));
-    seite.replaceChildren(oben, ...baue(tabsNeu));
+    const male = () => seite.replaceChildren(oben, ...baue(tabsNeu, male));
+    male();
     seite.scrollTop = 0;
     oben.firstChild.focus({ preventScroll: true });
   }

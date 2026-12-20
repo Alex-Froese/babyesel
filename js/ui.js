@@ -9,6 +9,7 @@ export const ICON = {
   plus: st('<path d="M12 5v14M5 12h14"/>'),
   haken: st('<path d="M5 13l4 4L19 7"/>'),
   zurueck: st('<path d="M15 5l-7 7 7 7"/>'),
+  brief: st('<path d="M3 6h18v13H3zM3 7l9 7 9-7"/>'),
   vor: st('<path d="M9 5l7 7-7 7"/>'),
   teilen: st('<path d="M12 15V3M8 6.500L12 3l4 3.500M8 10H5v11h14V10h-3"/>'),
   mehr: st('<path d="M6 12h.01M12 12h.01M18 12h.01" stroke-width="3.500"/>'),

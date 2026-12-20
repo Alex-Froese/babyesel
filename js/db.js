@@ -112,6 +112,34 @@ export async function speichereMehrere(store, liste) {
   });
   melde(store);
 }
+// Liest mehrere Sätze und ändert sie im selben Schritt. fn bekommt die Sätze (oder null) und liefert je Satz die neuen Felder.
+// Liefert fn null, bleibt alles, wie es ist. So geht beim Heu nichts verloren, auch wenn sie sehr schnell tippt.
+export async function aendere(store, ids, fn) {
+  const deviceId = await geraeteId();
+  const r = await transaktion([store], 'readwrite', (tx, erg) => {
+    const s = tx.objectStore(store), alt = [];
+    let offen = ids.length;
+    ids.forEach((id, i) => {
+      const lesen = s.get(id);
+      lesen.onsuccess = () => {
+        alt[i] = lesen.result;
+        if (--offen) return;
+        const neu = fn(alt.map(a => a && !a.deletedAt ? a : null));
+        erg.saetze = alt;
+        if (!neu) return;
+        erg.saetze = ids.map((id, i) => {
+          if (!neu[i]) return alt[i];
+          const a = alt[i], jetzt = Math.max(Date.now(), (a?.updatedAt ?? 0) + 1);
+          const satz = { createdAt: jetzt, ...(a?.deletedAt ? {} : a), deletedAt: null, ...neu[i], id, updatedAt: jetzt, deviceId };
+          s.put(satz);
+          return satz;
+        });
+      };
+    });
+  });
+  melde(store);
+  return r.saetze;
+}
 export async function hole(store, id) {
   const r = await transaktion([store], 'readonly', (tx, erg) => { const a = tx.objectStore(store).get(id); a.onsuccess = () => { erg.satz = a.result; }; });
   return r.satz && !r.satz.deletedAt ? r.satz : null;

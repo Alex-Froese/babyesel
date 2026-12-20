@@ -80,6 +80,7 @@ export function zeigeEinkauf(seite, fuss, kopf) {
     maleVorschlaege();
     try {
       await speichere('items', { id, text, menge, notiz: '', bildId: null, kategorie: ordneZu(text, gelernt), kategorieVon: 'auto', erledigt: false, erledigtAm: null, gezaehlt: false, heuErhalten: false });
+      if (wert('tierfreunde')) import('./hof.js').then(h => h.vielleichtGast(fuss)).catch(() => {});
     } catch {
       if (!feld.value) feld.value = roh;
       hinweis(NICHT_GESPEICHERT);
@@ -97,10 +98,12 @@ export function zeigeEinkauf(seite, fuss, kopf) {
     lauf++;
     planeLaden();
     pruefeFertig();
-    const zaehlen = e.erledigt && !e.gezaehlt, n = normal(e.text);
+    const zaehlen = e.erledigt && !e.gezaehlt, n = normal(e.text), heu = e.erledigt && !e.heuErhalten && wert('tierfreunde');
     e.gezaehlt ||= zaehlen;
+    e.heuErhalten ||= heu; // jeder Eintrag bringt nur einmal Heu
     try {
-      await speichere('items', { id: e.id, erledigt: e.erledigt, erledigtAm: e.erledigt ? Date.now() : null, gezaehlt: e.gezaehlt });
+      await speichere('items', { id: e.id, erledigt: e.erledigt, erledigtAm: e.erledigt ? Date.now() : null, gezaehlt: e.gezaehlt, heuErhalten: !!e.heuErhalten });
+      if (heu) import('./hof.js').then(h => { h.zeigeHeu(zeilen.get(e.id)?.haupt); return h.gibHeu(1); }).catch(() => {});
       // Gekauftes merken, daraus werden die Vorschläge
       if (zaehlen && n) {
         const w = woerter.find(x => x.id === 'wort:' + n);
@@ -114,15 +117,21 @@ export function zeigeEinkauf(seite, fuss, kopf) {
   function pruefeFertig() {
     clearTimeout(lohnUhr);
     const alleDa = () => eintraege.length && eintraege.every(e => e.erledigt), schon = new Set(wert('belohnt'));
-    if (!wert('belohnung') || !alleDa() || eintraege.filter(e => !schon.has(e.id)).length < 3) return;
-    const modul = import('./belohnung.js');
+    if (!wert('belohnung') && !wert('tierfreunde') || !alleDa() || eintraege.filter(e => !schon.has(e.id)).length < 3) return;
+    const modul = import('./belohnung.js'), hof = wert('tierfreunde') ? import('./hof.js') : null;
     modul.catch(() => {});
+    hof?.catch(() => {});
     lohnUhr = setTimeout(async () => {
       if (!alleDa()) return;
       const ids = eintraege.map(e => e.id);
       setze('belohnt', ids).catch(() => {});
+      const geschenk = await hof?.then(h => h.feiere()).catch(() => null);
+      if (!wert('belohnung')) {
+        if (geschenk) hinweis(geschenk.tier ? `${geschenk.tier.name} zieht auf deinen Hof` : geschenk.foto ? `${geschenk.foto.name} ist neu im Album` :'Die Tiere freuen sich', { text: 'Ansehen', tu: () => dispatchEvent(new CustomEvent('gehe', { detail: 'hof' })) }, 6000);
+        return;
+      }
       document.activeElement?.blur();
-      try { if (await (await modul).belohne(ids.length)) loesche(eintraege.filter(e => e.erledigt).map(e => e.id)); } catch (f) { console.warn('Belohnung ausgefallen', f); }
+      try { if (await (await modul).belohne(ids.length, geschenk)) loesche(eintraege.filter(e => e.erledigt).map(e => e.id)); } catch (f) { console.warn('Belohnung ausgefallen', f); }
     }, 800);
   }
 
