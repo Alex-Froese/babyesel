@@ -1,6 +1,6 @@
 // Macht die App offline-fähig. Die zwei Zeilen VERSION und DATEIEN schreibt werkzeuge/fertig-machen.ps1.
-const VERSION = '00ae2e77afb8';
-const DATEIEN = ['./', 'css/app.css', 'icons/icon-180.png', 'icons/icon-192.png', 'icons/icon-32.png', 'icons/icon-512.png', 'js/aussehen.js', 'js/belohnung.js', 'js/bilder.js', 'js/bilderwahl.js', 'js/db.js', 'js/einstellungen.js', 'js/eintrag.js', 'js/farbton.js', 'js/felder.js', 'js/fotos.js', 'js/frueh.js', 'js/herzen.js', 'js/installieren.js', 'js/kategorien.js', 'js/kopfbild.js', 'js/main.js', 'js/pinfeld.js', 'js/reihenfolge.js', 'js/seite-einkauf.js', 'js/seite-einstellungen.js', 'js/seite-hof.js', 'js/seite-tresor.js', 'js/seite-wuensche.js', 'js/sicherung.js', 'js/tiere.js', 'js/tresor.js', 'js/ui.js', 'js/wunschblatt.js', 'manifest.webmanifest'];
+const VERSION = '4752fee6b2dc';
+const DATEIEN = ['./', 'css/app.css', 'icons/icon-180.png', 'icons/icon-192.png', 'icons/icon-32.png', 'icons/icon-512.png', 'js/album.js', 'js/aussehen.js', 'js/belohnung.js', 'js/bilder.js', 'js/bilderwahl.js', 'js/briefe.js', 'js/db.js', 'js/einstellungen.js', 'js/eintrag.js', 'js/farbton.js', 'js/felder.js', 'js/fotos.js', 'js/frueh.js', 'js/herzen.js', 'js/hof.js', 'js/hofszene.js', 'js/installieren.js', 'js/kategorien.js', 'js/kopfbild.js', 'js/main.js', 'js/pinfeld.js', 'js/reihenfolge.js', 'js/seite-einkauf.js', 'js/seite-einstellungen.js', 'js/seite-hof.js', 'js/seite-tresor.js', 'js/seite-wuensche.js', 'js/sicherung.js', 'js/tiere.js', 'js/tresor.js', 'js/ui.js', 'js/wunschblatt.js', 'manifest.webmanifest'];
 const CACHE = 'babyesel-app-' + VERSION;
 // Fotos liegen getrennt und überstehen jedes Update. Zwölf kommen gleich mit, die übrigen holt fotos.js nach.
 const FOTOS = 'babyesel-fotos';
